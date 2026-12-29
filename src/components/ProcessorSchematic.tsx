@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, WheelEvent, PointerEvent } from 'react';
+import { useEffect, useRef, useState, useCallback, PointerEvent } from 'react';
 import { hex } from '../core/isa';
 import {
   CLICKABLE_CELL_TO_BLOCK,
@@ -25,6 +25,10 @@ const SCHEMA_STAGE_MARKERS: Array<{ key: 'if' | 'id' | 'ex1' | 'ex2' | 'mem' | '
   { key: 'wb', label: 'WB', x: 4280, w: 335 },
 ];
 
+const MIN_SCALE = 0.14;
+const MAX_SCALE = 1.6;
+const MIN_VISIBLE_PX = 120;
+
 export function ProcessorSchematic() {
   const { trace, cycleIndex, selectedBlock, selectBlock, followedPc, setFollowedPc, dynamicPredict, theme } = useSimulatorStore();
   const snap = trace.snapshots[cycleIndex];
@@ -36,6 +40,37 @@ export function ProcessorSchematic() {
   const [svgError, setSvgError] = useState<string | null>(null);
   const [view, setView] = useState({ x: 0, y: 0, scale: 0.28 });
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const didDragRef = useRef(false);
+
+  const clampView = useCallback((x: number, y: number, scale: number) => {
+    const safeScale = Number.isFinite(scale)
+      ? Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale))
+      : 0.28;
+    const safeX = Number.isFinite(x) ? x : 0;
+    const safeY = Number.isFinite(y) ? y : 0;
+    const vp = viewportRef.current;
+    if (!vp) {
+      return { x: safeX, y: safeY, scale: safeScale };
+    }
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    if (vw < 10 || vh < 10) {
+      return { x: safeX, y: safeY, scale: safeScale };
+    }
+    const contentW = SCHEMA_VIEWBOX.w * safeScale;
+    const contentH = SCHEMA_VIEWBOX.h * safeScale;
+    const marginX = Math.min(MIN_VISIBLE_PX, contentW);
+    const marginY = Math.min(MIN_VISIBLE_PX, contentH);
+    const minX = marginX - contentW;
+    const maxX = vw - marginX;
+    const minY = marginY - contentH;
+    const maxY = vh - marginY;
+    return {
+      x: Math.max(minX, Math.min(maxX, safeX)),
+      y: Math.max(minY, Math.min(maxY, safeY)),
+      scale: safeScale,
+    };
+  }, []);
 
   const fitDatapath = useCallback(() => {
     const vp = viewportRef.current;
@@ -49,8 +84,8 @@ export function ProcessorSchematic() {
     const scale = Math.min((vw - padX * 2) / SCHEMA_VIEWBOX.w, (vh - padTop - padBottom) / SCHEMA_VIEWBOX.h);
     const x = (vw - SCHEMA_VIEWBOX.w * scale) / 2;
     const y = padTop + (vh - padTop - padBottom - SCHEMA_VIEWBOX.h * scale) / 2;
-    setView({ x, y, scale });
-  }, []);
+    setView(clampView(x, y, scale));
+  }, [clampView]);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,7 +159,40 @@ export function ProcessorSchematic() {
     prevClassesRef.current = next;
   }, [svgReady, snap, dynamicPredict, selectedBlock, followedPc]);
 
+  const handlePointerUp = useCallback(() => {
+    dragRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => window.removeEventListener('pointerup', handlePointerUp);
+  }, [handlePointerUp]);
+
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onWheel = (e: globalThis.WheelEvent) => {
+      e.preventDefault();
+      const rect = vp.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+      setView((prev) => {
+        const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, prev.scale * factor));
+        const worldX = (mx - prev.x) / prev.scale;
+        const worldY = (my - prev.y) / prev.scale;
+        return clampView(mx - worldX * nextScale, my - worldY * nextScale, nextScale);
+      });
+    };
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    return () => vp.removeEventListener('wheel', onWheel);
+  }, [clampView]);
+
   const handleHostClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
+    }
     const target = e.target as Element | null;
     if (!target) return;
     let cur: Element | null = target;
@@ -139,42 +207,23 @@ export function ProcessorSchematic() {
     }
   };
 
-  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const vp = viewportRef.current;
-    if (!vp) return;
-    const rect = vp.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
-    setView((prev) => {
-      const nextScale = Math.max(0.14, Math.min(2.2, prev.scale * factor));
-      const worldX = (mx - prev.x) / prev.scale;
-      const worldY = (my - prev.y) / prev.scale;
-      return {
-        scale: nextScale,
-        x: mx - worldX * nextScale,
-        y: my - worldY * nextScale,
-      };
-    });
-  };
-
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    didDragRef.current = false;
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: view.x, origY: view.y };
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return;
-    setView((prev) => ({
-      ...prev,
-      x: dragRef.current!.origX + (e.clientX - dragRef.current!.startX),
-      y: dragRef.current!.origY + (e.clientY - dragRef.current!.startY),
-    }));
-  };
-
-  const handlePointerUp = () => {
-    dragRef.current = null;
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      didDragRef.current = true;
+    }
+    const nextX = drag.origX + dx;
+    const nextY = drag.origY + dy;
+    setView((prev) => clampView(nextX, nextY, prev.scale));
   };
 
   const zoomCenter = (factor: number) => {
@@ -183,10 +232,10 @@ export function ProcessorSchematic() {
     const mx = vp.clientWidth / 2;
     const my = vp.clientHeight / 2;
     setView((prev) => {
-      const nextScale = Math.max(0.14, Math.min(2.2, prev.scale * factor));
+      const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, prev.scale * factor));
       const worldX = (mx - prev.x) / prev.scale;
       const worldY = (my - prev.y) / prev.scale;
-      return { scale: nextScale, x: mx - worldX * nextScale, y: my - worldY * nextScale };
+      return clampView(mx - worldX * nextScale, my - worldY * nextScale, nextScale);
     });
   };
 
@@ -300,10 +349,10 @@ export function ProcessorSchematic() {
       <div
         ref={viewportRef}
         className="w-full h-full relative overflow-hidden cursor-grab active:cursor-grabbing"
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerUp}
       >
         {svgError && (
@@ -321,7 +370,6 @@ export function ProcessorSchematic() {
             height: SCHEMA_VIEWBOX.h,
             transformOrigin: '0 0',
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-            willChange: 'transform',
           }}
         >
           <div
