@@ -110,27 +110,63 @@ html.dark .schema-host svg {
   color-scheme: dark !important;
 }
 
-.schema-host svg rect,
-.schema-host svg ellipse,
-.schema-host svg polygon {
+/* Invisible Draw.io text/waypoint bounding boxes stay invisible */
+.schema-host .sch-hitbox {
+  fill: none !important;
+  stroke: none !important;
+}
+
+/* True hardware shapes (blocks, pipeline registers, MUX trapezoids, notched ALU/Adders, gates, circles) */
+.schema-host .sch-shape {
   fill: var(--sch-fill) !important;
   stroke: var(--sch-stroke) !important;
-  stroke-width: 2.6px !important;
+  stroke-width: 2.2px !important;
+  opacity: 1 !important;
+  stroke-linejoin: round;
   transition: fill 160ms ease, stroke 160ms ease, stroke-width 160ms ease;
 }
 
-/* Wires stay quiet gray unless active */
-.schema-host svg g[data-cell-id] path {
-  stroke: var(--sch-wire) !important;
-  stroke-width: 2px !important;
-  opacity: 0.42;
+/* Gate pin stubs & internal dividers */
+.schema-host .sch-detail {
   fill: none !important;
+  stroke: var(--sch-stroke) !important;
+  stroke-width: 2px !important;
+  opacity: 0.78 !important;
+}
+
+/* Wire junction dots */
+.schema-host .sch-dot {
+  fill: var(--sch-wire) !important;
+  stroke: none !important;
+  opacity: 0.72 !important;
+}
+
+/* Wires stay quiet gray unless active */
+.schema-host .sch-wire {
+  fill: none !important;
+  stroke: var(--sch-wire) !important;
+  stroke-width: 1.8px !important;
+  opacity: 0.45;
   transition: stroke 160ms ease, stroke-width 160ms ease, opacity 160ms ease;
 }
 
-/* Filled arrowheads / MUX trapezoids drawn with <path> inside node groups */
-.schema-host svg g[data-cell-id] path[fill]:not([fill="none"]) {
+/* Solid wire arrowheads */
+.schema-host .sch-arrow {
   fill: var(--sch-wire) !important;
+  stroke: var(--sch-wire) !important;
+  stroke-width: 1px !important;
+  opacity: 0.5;
+  transition: fill 160ms ease, stroke 160ms ease, opacity 160ms ease;
+}
+
+/* Clean SVG text labels inside ALU, Adders, and MUXes */
+.schema-host .sch-unit-label,
+.schema-host .sch-mux-label,
+.schema-host .sch-mux-port {
+  fill: var(--sch-text) !important;
+  stroke: none !important;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* Node text shapes stay clean and legible against neutral fills */
@@ -152,10 +188,9 @@ html.dark .schema-host svg {
   cursor: pointer;
 }
 
-.schema-host g[data-cell-id].is-clickable:hover rect,
-.schema-host g[data-cell-id].is-clickable:hover ellipse {
+.schema-host g[data-cell-id].is-clickable:hover .sch-shape {
   stroke: var(--accent-active) !important;
-  stroke-width: 3px !important;
+  stroke-width: 3.5px !important;
 }
 
 @keyframes wire-march {
@@ -168,162 +203,178 @@ html.dark .schema-host svg {
 }
 
 /* Active working nodes */
-.schema-host g[data-cell-id].node-active rect,
-.schema-host g[data-cell-id].node-active ellipse,
-.schema-host g[data-cell-id].node-active polygon {
+.schema-host g[data-cell-id].node-active .sch-shape {
   fill: var(--sig-data-bg) !important;
   stroke: var(--sig-data) !important;
-  stroke-width: 6.5px !important;
+  stroke-width: 4.5px !important;
 }
+.schema-host g[data-cell-id].node-active .sch-unit-label,
+.schema-host g[data-cell-id].node-active .sch-mux-label,
+.schema-host g[data-cell-id].node-active .sch-mux-port,
 .schema-host g[data-cell-id].node-active foreignObject div,
 .schema-host g[data-cell-id].node-active foreignObject font,
 .schema-host g[data-cell-id].node-active foreignObject b {
   color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
   font-weight: 700 !important;
 }
 
-.schema-host g[data-cell-id].node-mem rect,
-.schema-host g[data-cell-id].node-mem ellipse {
+.schema-host g[data-cell-id].node-mem .sch-shape {
   fill: var(--sig-mem-bg) !important;
   stroke: var(--sig-mem) !important;
-  stroke-width: 7px !important;
+  stroke-width: 4.8px !important;
 }
+.schema-host g[data-cell-id].node-mem .sch-unit-label,
+.schema-host g[data-cell-id].node-mem .sch-mux-label,
+.schema-host g[data-cell-id].node-mem .sch-mux-port,
 .schema-host g[data-cell-id].node-mem foreignObject div,
 .schema-host g[data-cell-id].node-mem foreignObject font {
   color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
   font-weight: 700 !important;
 }
 
-.schema-host g[data-cell-id].node-fwd rect,
-.schema-host g[data-cell-id].node-fwd ellipse {
+.schema-host g[data-cell-id].node-fwd .sch-shape {
   fill: var(--sig-fwd-bg) !important;
   stroke: var(--sig-fwd) !important;
-  stroke-width: 7px !important;
+  stroke-width: 4.8px !important;
 }
+.schema-host g[data-cell-id].node-fwd .sch-unit-label,
+.schema-host g[data-cell-id].node-fwd .sch-mux-label,
+.schema-host g[data-cell-id].node-fwd .sch-mux-port,
 .schema-host g[data-cell-id].node-fwd foreignObject div,
 .schema-host g[data-cell-id].node-fwd foreignObject font {
   color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
   font-weight: 700 !important;
 }
 
-.schema-host g[data-cell-id].node-wb rect,
-.schema-host g[data-cell-id].node-wb ellipse {
+.schema-host g[data-cell-id].node-wb .sch-shape {
   fill: var(--sig-wb-bg) !important;
   stroke: var(--sig-wb) !important;
-  stroke-width: 7px !important;
+  stroke-width: 4.8px !important;
 }
+.schema-host g[data-cell-id].node-wb .sch-unit-label,
+.schema-host g[data-cell-id].node-wb .sch-mux-label,
+.schema-host g[data-cell-id].node-wb .sch-mux-port,
 .schema-host g[data-cell-id].node-wb foreignObject div,
 .schema-host g[data-cell-id].node-wb foreignObject font {
   color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
   font-weight: 700 !important;
 }
 
-.schema-host g[data-cell-id].node-stall rect,
-.schema-host g[data-cell-id].node-stall ellipse {
+.schema-host g[data-cell-id].node-stall .sch-shape {
   fill: var(--sig-stall-bg) !important;
   stroke: var(--sig-stall) !important;
-  stroke-width: 7px !important;
+  stroke-width: 4.8px !important;
 }
+.schema-host g[data-cell-id].node-stall .sch-unit-label,
+.schema-host g[data-cell-id].node-stall .sch-mux-label,
+.schema-host g[data-cell-id].node-stall .sch-mux-port,
 .schema-host g[data-cell-id].node-stall foreignObject div,
 .schema-host g[data-cell-id].node-stall foreignObject font {
   color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
   font-weight: 700 !important;
 }
 
-.schema-host g[data-cell-id].node-flush rect,
-.schema-host g[data-cell-id].node-flush ellipse {
+.schema-host g[data-cell-id].node-flush .sch-shape {
   fill: var(--sig-flush-bg) !important;
   stroke: var(--sig-flush) !important;
-  stroke-width: 7px !important;
+  stroke-width: 4.8px !important;
 }
+.schema-host g[data-cell-id].node-flush .sch-unit-label,
+.schema-host g[data-cell-id].node-flush .sch-mux-label,
+.schema-host g[data-cell-id].node-flush .sch-mux-port,
 .schema-host g[data-cell-id].node-flush foreignObject div,
 .schema-host g[data-cell-id].node-flush foreignObject font {
   color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
   font-weight: 700 !important;
 }
 
-.schema-host g[data-cell-id].node-selected rect,
-.schema-host g[data-cell-id].node-selected ellipse {
+.schema-host g[data-cell-id].node-selected .sch-shape {
   stroke: var(--text-primary) !important;
-  stroke-width: 8px !important;
+  stroke-width: 5.5px !important;
 }
 
 /* Active colored wires */
-.schema-host g[data-cell-id].wire-data path {
+.schema-host g[data-cell-id].wire-data .sch-wire {
   stroke: var(--sig-data) !important;
-  stroke-width: 8px !important;
+  stroke-width: 7px !important;
   opacity: 1 !important;
   stroke-dasharray: 22 12 !important;
   animation: wire-march 0.85s linear infinite;
 }
-.schema-host g[data-cell-id].wire-data path[fill]:not([fill="none"]) {
+.schema-host g[data-cell-id].wire-data .sch-arrow {
   fill: var(--sig-data) !important;
+  stroke: var(--sig-data) !important;
   opacity: 1 !important;
-  stroke-dasharray: none !important;
-  animation: none !important;
 }
 
-.schema-host g[data-cell-id].wire-fwd path {
+.schema-host g[data-cell-id].wire-fwd .sch-wire {
   stroke: var(--sig-fwd) !important;
-  stroke-width: 8.5px !important;
+  stroke-width: 7.5px !important;
   opacity: 1 !important;
   stroke-dasharray: 22 12 !important;
   animation: wire-march 0.65s linear infinite;
 }
-.schema-host g[data-cell-id].wire-fwd path[fill]:not([fill="none"]) {
+.schema-host g[data-cell-id].wire-fwd .sch-arrow {
   fill: var(--sig-fwd) !important;
+  stroke: var(--sig-fwd) !important;
   opacity: 1 !important;
-  stroke-dasharray: none !important;
-  animation: none !important;
 }
 
-.schema-host g[data-cell-id].wire-mem path {
+.schema-host g[data-cell-id].wire-mem .sch-wire {
   stroke: var(--sig-mem) !important;
-  stroke-width: 8px !important;
+  stroke-width: 7px !important;
   opacity: 1 !important;
   stroke-dasharray: 22 12 !important;
   animation: wire-march 0.7s linear infinite;
 }
-.schema-host g[data-cell-id].wire-mem path[fill]:not([fill="none"]) {
+.schema-host g[data-cell-id].wire-mem .sch-arrow {
   fill: var(--sig-mem) !important;
+  stroke: var(--sig-mem) !important;
   opacity: 1 !important;
-  stroke-dasharray: none !important;
-  animation: none !important;
 }
 
-.schema-host g[data-cell-id].wire-wb path {
+.schema-host g[data-cell-id].wire-wb .sch-wire {
   stroke: var(--sig-wb) !important;
-  stroke-width: 8px !important;
+  stroke-width: 7px !important;
   opacity: 1 !important;
   stroke-dasharray: 22 12 !important;
   animation: wire-march 0.8s linear infinite;
 }
-.schema-host g[data-cell-id].wire-wb path[fill]:not([fill="none"]) {
+.schema-host g[data-cell-id].wire-wb .sch-arrow {
   fill: var(--sig-wb) !important;
+  stroke: var(--sig-wb) !important;
   opacity: 1 !important;
-  stroke-dasharray: none !important;
-  animation: none !important;
 }
 
-.schema-host g[data-cell-id].wire-flush path {
+.schema-host g[data-cell-id].wire-flush .sch-wire {
   stroke: var(--sig-flush) !important;
-  stroke-width: 8.5px !important;
+  stroke-width: 7.5px !important;
   opacity: 1 !important;
   stroke-dasharray: 18 10 !important;
   animation: wire-march 0.5s linear infinite;
 }
-.schema-host g[data-cell-id].wire-flush path[fill]:not([fill="none"]) {
+.schema-host g[data-cell-id].wire-flush .sch-arrow {
   fill: var(--sig-flush) !important;
+  stroke: var(--sig-flush) !important;
   opacity: 1 !important;
-  stroke-dasharray: none !important;
-  animation: none !important;
 }
 
-.schema-host g[data-cell-id].wire-stall path {
+.schema-host g[data-cell-id].wire-stall .sch-wire {
   stroke: var(--sig-stall) !important;
-  stroke-width: 7.5px !important;
+  stroke-width: 6.5px !important;
   opacity: 1 !important;
   stroke-dasharray: 14 10 !important;
+}
+.schema-host g[data-cell-id].wire-stall .sch-arrow {
+  fill: var(--sig-stall) !important;
+  stroke: var(--sig-stall) !important;
+  opacity: 1 !important;
 }
 
 /* Active edge labels become sharp */
