@@ -16,8 +16,17 @@ const STAGES: Array<{ key: 'if' | 'id' | 'ex1' | 'ex2' | 'mem' | 'wb'; label: st
   { key: 'wb', label: 'WB' },
 ];
 
+const SCHEMA_STAGE_MARKERS: Array<{ key: 'if' | 'id' | 'ex1' | 'ex2' | 'mem' | 'wb'; label: string; x: number; w: number }> = [
+  { key: 'if', label: 'IF', x: 1185, w: 295 },
+  { key: 'id', label: 'ID', x: 1685, w: 410 },
+  { key: 'ex1', label: 'EX1', x: 2365, w: 420 },
+  { key: 'ex2', label: 'EX2', x: 3095, w: 430 },
+  { key: 'mem', label: 'MEM', x: 3810, w: 335 },
+  { key: 'wb', label: 'WB', x: 4280, w: 335 },
+];
+
 export function ProcessorSchematic() {
-  const { trace, cycleIndex, selectedBlock, selectBlock, dynamicPredict, theme } = useSimulatorStore();
+  const { trace, cycleIndex, selectedBlock, selectBlock, followedPc, setFollowedPc, dynamicPredict, theme } = useSimulatorStore();
   const snap = trace.snapshots[cycleIndex];
 
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -97,7 +106,7 @@ export function ProcessorSchematic() {
   useEffect(() => {
     if (!svgReady || !svgHostRef.current || !snap) return;
     const host = svgHostRef.current;
-    const next = computeActiveSchemaClasses(snap, dynamicPredict, selectedBlock);
+    const next = computeActiveSchemaClasses(snap, dynamicPredict, selectedBlock, followedPc);
     const prev = prevClassesRef.current;
     const allIds = new Set([...Object.keys(prev), ...Object.keys(next)]);
     for (const id of allIds) {
@@ -113,7 +122,7 @@ export function ProcessorSchematic() {
       }
     }
     prevClassesRef.current = next;
-  }, [svgReady, snap, dynamicPredict, selectedBlock]);
+  }, [svgReady, snap, dynamicPredict, selectedBlock, followedPc]);
 
   const handleHostClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as Element | null;
@@ -203,11 +212,15 @@ export function ProcessorSchematic() {
           </span>
           {STAGES.map((st) => {
             const slot = snap.stages[st.key];
+            const isFollowed = followedPc !== null && slot.valid && slot.pc === followedPc;
+            const isDimmed = followedPc !== null && !isFollowed;
             const isFlush = slot.status === 'flush';
             const isStall = slot.status === 'stall' || slot.status === 'bubble';
             const isSwap = slot.status === 'swap-p0' || slot.status === 'swap-p1';
             const isHalt = slot.status === 'halt';
-            const bg = isFlush
+            const bg = isDimmed
+              ? 'transparent'
+              : isFlush
               ? 'var(--sig-flush-bg)'
               : isStall
               ? 'var(--sig-stall-bg)'
@@ -218,7 +231,9 @@ export function ProcessorSchematic() {
               : slot.valid
               ? 'var(--sig-data-bg)'
               : 'transparent';
-            const fg = isFlush
+            const fg = isDimmed
+              ? 'var(--text-dim)'
+              : isFlush
               ? 'var(--sig-flush)'
               : isStall
               ? 'var(--sig-stall)'
@@ -230,11 +245,19 @@ export function ProcessorSchematic() {
               ? 'var(--sig-data)'
               : 'var(--text-dim)';
             return (
-              <div
+              <button
                 key={st.key}
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] whitespace-nowrap shrink-0"
-                style={{ backgroundColor: bg }}
-                title={slot.text}
+                type="button"
+                disabled={!slot.valid}
+                onClick={() => slot.valid && setFollowedPc(slot.pc)}
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default transition-opacity"
+                style={{
+                  backgroundColor: bg,
+                  opacity: isDimmed ? 0.45 : 1,
+                  outline: isFollowed ? `1.5px solid ${fg}` : 'none',
+                  outlineOffset: -1,
+                }}
+                title={slot.valid ? `Follow 0x${hex(slot.pc, 3)} — ${slot.text}` : slot.text}
               >
                 <span className="font-semibold opacity-75" style={{ color: fg }}>
                   {st.label}
@@ -242,9 +265,20 @@ export function ProcessorSchematic() {
                 <span style={{ color: slot.valid ? fg : 'var(--text-dim)' }}>
                   {slot.valid ? slot.shortText : slot.status === 'bubble' ? 'BUB' : '—'}
                 </span>
-              </div>
+              </button>
             );
           })}
+          {followedPc !== null && (
+            <button
+              type="button"
+              onClick={() => setFollowedPc(null)}
+              className="ml-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
+              title="Clear instruction spotlight"
+            >
+              0x{hex(followedPc, 3)} ×
+            </button>
+          )}
         </div>
 
         {snap.events.length > 0 && (
@@ -311,6 +345,50 @@ export function ProcessorSchematic() {
                 overflow: 'visible',
               }}
             >
+              {/* In-schematic stage markers aligned below pipeline registers */}
+              {SCHEMA_STAGE_MARKERS.map((m) => {
+                const slot = snap.stages[m.key];
+                const isFollowed = followedPc !== null && slot.valid && slot.pc === followedPc;
+                const dimmed = followedPc !== null && !isFollowed;
+                const active = slot.valid && !dimmed;
+                const stroke = isFollowed
+                  ? 'var(--sig-data)'
+                  : slot.status === 'flush' && !dimmed
+                  ? 'var(--sig-flush)'
+                  : slot.status === 'swap-p0' || slot.status === 'swap-p1'
+                  ? 'var(--sig-fwd)'
+                  : m.key === 'wb' && snap.wb.we && !dimmed
+                  ? 'var(--sig-wb)'
+                  : active
+                  ? 'var(--border-strong)'
+                  : 'var(--border-subtle)';
+                return (
+                  <g key={m.key} opacity={dimmed ? 0.3 : 1}>
+                    <rect
+                      x={m.x}
+                      y={1665}
+                      width={m.w}
+                      height={50}
+                      rx={6}
+                      fill={isFollowed ? 'var(--sig-data-bg)' : 'var(--bg-panel)'}
+                      stroke={stroke}
+                      strokeWidth={isFollowed ? 4 : 2.5}
+                    />
+                    <text
+                      x={m.x + m.w / 2}
+                      y={1698}
+                      textAnchor="middle"
+                      fill={isFollowed ? 'var(--sig-data)' : active ? 'var(--text-primary)' : 'var(--text-dim)'}
+                      fontSize="24"
+                      fontWeight={isFollowed ? '700' : '600'}
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {slot.valid ? `${m.label}: ${slot.shortText}` : `${m.label}: —`}
+                    </text>
+                  </g>
+                );
+              })}
+
               {/* PC */}
               <g>
                 <rect x={1272} y={1084} width={130} height={44} rx={6} fill="var(--sig-data-bg)" stroke="var(--sig-data)" strokeWidth={3} />

@@ -9,6 +9,8 @@ export function InspectorPane() {
     inspectorOpen,
     inspectorTab,
     setInspectorTab,
+    followedPc,
+    setFollowedPc,
     inPort,
     setInPort,
     hwIntCycle,
@@ -100,6 +102,55 @@ export function InspectorPane() {
       <div className="flex-1 min-h-0 overflow-y-auto p-3.5 text-[11.5px]">
         {inspectorTab === 'state' && (
           <div className="flex flex-col gap-5">
+            {/* Live per-cycle trace summary (click any row to follow) */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>This Cycle</span>
+                {followedPc !== null ? (
+                  <button
+                    onClick={() => setFollowedPc(null)}
+                    className="text-[10px] font-mono cursor-pointer hover:underline"
+                    style={{ color: 'var(--sig-data)' }}
+                  >
+                    clear 0x{hex(followedPc, 3)}
+                  </button>
+                ) : (
+                  <span className="text-[10px]" style={{ color: 'var(--text-dim)' }}>click to follow</span>
+                )}
+              </div>
+              <div className="flex flex-col gap-1 font-mono text-[10.5px]">
+                {([
+                  ['IF', snap.stages.if, snap.dataReq ? 'port busy' : `0x${hex(snap.pc, 3)}`],
+                  ['ID', snap.stages.id, snap.wires.stallIfId ? 'HOLD' : snap.stages.id.shortText],
+                  ['EX1', snap.stages.ex1, `${snap.alu.op} → ${hex(snap.alu.result, snap.alu.result > 0xff ? 4 : 2)}${snap.wires.fwdA || snap.wires.fwdB ? ' FWD' : ''}`],
+                  ['EX2', snap.stages.ex2, snap.ex2.mispredict ? `→ 0x${hex(snap.ex2.target, 3)} FLUSH` : snap.dataReq ? `${snap.ramWren ? 'WR' : 'RD'} 0x${hex(snap.ramAddr, 3)}` : snap.stages.ex2.shortText],
+                  ['MEM', snap.stages.mem, snap.wires.outWrite ? `OUT=${hex(snap.outPort, 4)}` : snap.stages.mem.shortText],
+                  ['WB', snap.stages.wb, snap.wb.we ? `R${snap.wb.rdst} ← ${hex(snap.wb.data, snap.wb.data > 0xff ? 4 : 2)}` : snap.stages.wb.shortText],
+                ] as const).map(([label, slot, detail]) => {
+                  if (!slot.valid && slot.status !== 'bubble') return null;
+                  const isFollowed = followedPc !== null && slot.valid && slot.pc === followedPc;
+                  const dimmed = followedPc !== null && !isFollowed;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      disabled={!slot.valid}
+                      onClick={() => slot.valid && setFollowedPc(slot.pc)}
+                      className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] text-left cursor-pointer disabled:cursor-default transition-opacity"
+                      style={{
+                        backgroundColor: isFollowed ? 'var(--sig-data-bg)' : 'var(--bg-elevated)',
+                        color: isFollowed ? 'var(--sig-data)' : 'var(--text-primary)',
+                        opacity: dimmed ? 0.4 : 1,
+                      }}
+                    >
+                      <span className="font-bold w-7 shrink-0 opacity-75">{label}</span>
+                      <span className="truncate flex-1">{slot.valid ? detail : 'BUBBLE'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* CCR Flags */}
             <div>
               <div className="flex items-center justify-between mb-2">

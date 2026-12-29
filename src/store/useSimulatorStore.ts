@@ -21,6 +21,7 @@ interface SimulatorState {
   inPort: number;
   hwIntCycle: number | null;
   selectedBlock: string | null;
+  followedPc: number | null;
   editorTab: EditorTab;
   inspectorOpen: boolean;
   inspectorTab: InspectorTab;
@@ -44,6 +45,7 @@ interface SimulatorState {
   triggerHwInt: () => void;
   clearHwInt: () => void;
   selectBlock: (block: string | null) => void;
+  setFollowedPc: (pc: number | null) => void;
   setEditorTab: (tab: EditorTab) => void;
   setInspectorOpen: (open: boolean) => void;
   setInspectorTab: (tab: InspectorTab) => void;
@@ -85,6 +87,7 @@ export const useSimulatorStore = create<SimulatorState>((set, get) => ({
   inPort: defaultDemo.inPort,
   hwIntCycle: defaultDemo.hwIntCycle,
   selectedBlock: null,
+  followedPc: null,
   editorTab: 'asm',
   inspectorOpen: true,
   inspectorTab: 'state',
@@ -105,6 +108,7 @@ export const useSimulatorStore = create<SimulatorState>((set, get) => ({
       isPlaying: false,
       inPort: demo.inPort,
       hwIntCycle: demo.hwIntCycle,
+      followedPc: null,
     });
   },
 
@@ -259,6 +263,12 @@ export const useSimulatorStore = create<SimulatorState>((set, get) => ({
         set({ inspectorOpen: true, inspectorTab: 'state' });
       }
     }
+  },
+
+  setFollowedPc: (pc) => {
+    set((s) => ({
+      followedPc: pc !== null && s.followedPc === pc ? null : pc,
+    }));
   },
 
   setEditorTab: (editorTab) => set({ editorTab }),

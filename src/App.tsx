@@ -12,7 +12,7 @@ export function App() {
 
   useEffect(() => {
     if (!isPlaying) return;
-    const ms = Math.max(160, Math.round(720 / speed));
+    const ms = Math.max(220, Math.round(1200 / speed));
     const id = window.setInterval(() => {
       stepForward();
     }, ms);

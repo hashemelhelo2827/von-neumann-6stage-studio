@@ -147,7 +147,7 @@ function registerF26Language(monaco: Monaco) {
 }
 
 export function EditorPane() {
-  const { source, setSource, assembled, trace, cycleIndex, editorTab, setEditorTab, theme } = useSimulatorStore();
+  const { source, setSource, assembled, trace, cycleIndex, editorTab, setEditorTab, followedPc, setFollowedPc, theme } = useSimulatorStore();
   const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
   const decoRef = useRef<string[]>([]);
@@ -175,25 +175,61 @@ export function EditorPane() {
     const editor = editorRef.current;
     if (!monaco || !editor || !snap) return;
     const decorations: monacoEditor.editor.IModelDeltaDecoration[] = [];
-    const stageEntries: Array<[string, number | null, string]> = [
-      ['IF', snap.stages.if.valid ? snap.stages.if.sourceLine : null, 'stage-gutter-if'],
-      ['ID', snap.stages.id.valid ? snap.stages.id.sourceLine : null, 'stage-gutter-id'],
-      ['EX1', snap.stages.ex1.valid ? snap.stages.ex1.sourceLine : null, 'stage-gutter-ex1'],
-      ['EX2', snap.stages.ex2.valid ? snap.stages.ex2.sourceLine : null, 'stage-gutter-ex2'],
-      ['MEM', snap.stages.mem.valid ? snap.stages.mem.sourceLine : null, 'stage-gutter-mem'],
-      ['WB', snap.stages.wb.valid ? snap.stages.wb.sourceLine : null, 'stage-gutter-wb'],
+    const stageEntries: Array<[string, number | null, string, string]> = [
+      ['IF', snap.stages.if.valid ? snap.stages.if.sourceLine : null, 'stage-gutter-if', ''],
+      ['ID', snap.stages.id.valid ? snap.stages.id.sourceLine : null, 'stage-gutter-id', snap.stages.id.status.startsWith('swap') ? 'editor-stage-tag-fwd' : ''],
+      ['EX1', snap.stages.ex1.valid ? snap.stages.ex1.sourceLine : null, 'stage-gutter-ex1', snap.wires.fwdA !== 0 || snap.wires.fwdB !== 0 ? 'editor-stage-tag-fwd' : ''],
+      ['EX2', snap.stages.ex2.valid ? snap.stages.ex2.sourceLine : null, 'stage-gutter-ex2', snap.wires.ex2Redirect ? 'editor-stage-tag-flush' : snap.wires.ex2ToRam ? 'editor-stage-tag-mem' : ''],
+      ['MEM', snap.stages.mem.valid ? snap.stages.mem.sourceLine : null, 'stage-gutter-mem', 'editor-stage-tag-mem'],
+      ['WB', snap.stages.wb.valid ? snap.stages.wb.sourceLine : null, 'stage-gutter-wb', 'editor-stage-tag-wb'],
     ];
-    const usedLines = new Set<number>();
-    for (const [label, line, cls] of stageEntries) {
-      if (!line || usedLines.has(line)) continue;
-      usedLines.add(line);
+    const lineTags = new Map<number, { labels: string[]; cls: string; tagCls: string }>();
+    for (const [label, line, cls, tagCls] of stageEntries) {
+      if (!line) continue;
+      const cur = lineTags.get(line);
+      if (cur) {
+        cur.labels.push(label);
+      } else {
+        lineTags.set(line, { labels: [label], cls, tagCls });
+      }
+    }
+    const model = editor.getModel();
+    if (!model) return;
+    for (const [line, info] of lineTags.entries()) {
+      if (line < 1 || line > model.getLineCount()) continue;
+      const addr = assembled.lineToAddr[line];
+      const isFollowed = followedPc !== null && addr === followedPc;
+      const maxCol = model.getLineMaxColumn(line);
       decorations.push({
         range: new monaco.Range(line, 1, line, 1),
-        options: { isWholeLine: true, linesDecorationsClassName: cls, hoverMessage: { value: `Stage: **${label}**` } },
+        options: {
+          isWholeLine: true,
+          linesDecorationsClassName: info.cls,
+          className: isFollowed ? 'editor-line-followed' : undefined,
+          hoverMessage: { value: `Active in **${info.labels.join(', ')}** (click line number to follow)` },
+        },
+      });
+      decorations.push({
+        range: new monaco.Range(line, maxCol, line, maxCol),
+        options: {
+          after: {
+            content: `  [${info.labels.join('·')}]`,
+            inlineClassName: `editor-stage-tag ${info.tagCls}`,
+          },
+        },
       });
     }
+    if (followedPc !== null) {
+      const fLine = assembled.addrToLine[followedPc];
+      if (fLine && !lineTags.has(fLine)) {
+        decorations.push({
+          range: new monaco.Range(fLine, 1, fLine, 1),
+          options: { isWholeLine: true, className: 'editor-line-followed' },
+        });
+      }
+    }
     decoRef.current = editor.deltaDecorations(decoRef.current, decorations);
-  }, [snap]);
+  }, [snap, assembled, followedPc]);
 
   return (
     <aside
@@ -237,6 +273,15 @@ export function EditorPane() {
             onMount={(editor, monaco) => {
               editorRef.current = editor;
               monacoRef.current = monaco;
+              editor.onMouseDown((ev) => {
+                const ln = ev.target.position?.lineNumber;
+                if (!ln) return;
+                const state = useSimulatorStore.getState();
+                const addr = state.assembled.lineToAddr[ln];
+                if (addr !== undefined && ev.target.type === monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS) {
+                  state.setFollowedPc(addr);
+                }
+              });
             }}
             onChange={(val) => setSource(val ?? '')}
             options={{
@@ -260,14 +305,16 @@ export function EditorPane() {
           <div className="h-full overflow-auto font-mono text-[11px] px-2 py-1">
             {assembled.listing.map((entry) => {
               const isPc = snap?.pc === entry.addr;
+              const isFollowed = followedPc === entry.addr;
               const d = decodeWord1(entry.word);
               return (
                 <div
                   key={entry.addr}
-                  className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px]"
+                  onClick={() => !entry.isPayload && setFollowedPc(entry.addr)}
+                  className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] cursor-pointer"
                   style={{
-                    backgroundColor: isPc ? 'var(--sig-data-bg)' : 'transparent',
-                    color: isPc ? 'var(--sig-data)' : entry.isPayload ? 'var(--text-dim)' : 'var(--text-primary)',
+                    backgroundColor: isFollowed ? 'var(--sig-data-bg)' : isPc ? 'var(--bg-elevated)' : 'transparent',
+                    color: isFollowed || isPc ? 'var(--sig-data)' : entry.isPayload ? 'var(--text-dim)' : 'var(--text-primary)',
                   }}
                 >
                   <span className="w-8 shrink-0 opacity-75">{hex(entry.addr, 3)}</span>
