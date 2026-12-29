@@ -1,37 +1,48 @@
 import { FWD_EX1_EX2, FWD_EX2_MEM, FWD_MEM_WB } from './isa';
 import { CycleSnapshot } from './simulator';
 
-export const SCHEMA_WIDTH = 4721;
-export const SCHEMA_HEIGHT = 2269;
+export const SCHEMA_VIEWBOX = { x: 950, y: 90, w: 3770, h: 2020 };
 
 export const SCHEMA_NODES = {
   PC: 'FqD44dLSRwrR0PAQZ-z5-1',
+  PC_ADD1: 'FqD44dLSRwrR0PAQZ-z5-24',
+  PC_MUX_1: 'FqD44dLSRwrR0PAQZ-z5-47',
+  PC_MUX_2: 'FqD44dLSRwrR0PAQZ-z5-568',
+  PC_MUX_3: 'FqD44dLSRwrR0PAQZ-z5-572',
   IF_ID: 'FqD44dLSRwrR0PAQZ-z5-11',
   RF: 'FqD44dLSRwrR0PAQZ-z5-18',
   CONTROL: 'FqD44dLSRwrR0PAQZ-z5-289',
   HDU: 'FqD44dLSRwrR0PAQZ-z5-253',
   ID_EX1: 'FqD44dLSRwrR0PAQZ-z5-10',
+  IMM_Q: 'FqD44dLSRwrR0PAQZ-z5-162',
+  FWD_MUX_A: 'FqD44dLSRwrR0PAQZ-z5-304',
+  FWD_MUX_B: 'FqD44dLSRwrR0PAQZ-z5-478',
+  ALU_SRCB_MUX: 'FqD44dLSRwrR0PAQZ-z5-489',
+  SWAP_RDST_MUX: 'FqD44dLSRwrR0PAQZ-z5-377',
   ALU: 'FqD44dLSRwrR0PAQZ-z5-37',
+  IN_MUX: 'FqD44dLSRwrR0PAQZ-z5-391',
+  IN_PORT: 'FqD44dLSRwrR0PAQZ-z5-136',
   CCR: 'FqD44dLSRwrR0PAQZ-z5-4',
+  CCR_MUX: 'FqD44dLSRwrR0PAQZ-z5-513',
   EX1_EX2: 'FqD44dLSRwrR0PAQZ-z5-17',
+  BRANCH_MUX: 'FqD44dLSRwrR0PAQZ-z5-173',
+  E2_BASE_MUX: 'FqD44dLSRwrR0PAQZ-z5-608',
+  TARGET_ADD: 'FqD44dLSRwrR0PAQZ-z5-143',
+  PC_PLUS_ADD: 'FqD44dLSRwrR0PAQZ-z5-599',
   SP: 'FqD44dLSRwrR0PAQZ-z5-152',
+  MDATA_MUX: 'FqD44dLSRwrR0PAQZ-z5-344',
+  MADDR_MUX: 'FqD44dLSRwrR0PAQZ-z5-355',
+  MISPRED_MUX: 'FqD44dLSRwrR0PAQZ-z5-579',
+  RAM_ARB_MUX1: 'FqD44dLSRwrR0PAQZ-z5-190',
+  RAM_ARB_MUX2: 'FqD44dLSRwrR0PAQZ-z5-260',
   MEMORY: 'FqD44dLSRwrR0PAQZ-z5-3',
   EX2_MEM: 'FqD44dLSRwrR0PAQZ-z5-67',
   OUT_REG: 'FqD44dLSRwrR0PAQZ-z5-216',
+  OUT_PORT: 'FqD44dLSRwrR0PAQZ-z5-212',
   MEM_WB: 'FqD44dLSRwrR0PAQZ-z5-78',
+  WB_MUX: 'FqD44dLSRwrR0PAQZ-z5-132',
   FWD_UNIT: 'FqD44dLSRwrR0PAQZ-z5-278',
   PREDICTOR: 'FqD44dLSRwrR0PAQZ-z5-558',
-  SWAP_P0: 'FqD44dLSRwrR0PAQZ-z5-536',
-  SWAP_P1: 'FqD44dLSRwrR0PAQZ-z5-711',
-  HW_IDLE: 'FqD44dLSRwrR0PAQZ-z5-546',
-  HW_DRAIN: 'FqD44dLSRwrR0PAQZ-z5-549',
-  HW_PUSH: 'FqD44dLSRwrR0PAQZ-z5-554',
-  HW_LOAD: 'FqD44dLSRwrR0PAQZ-z5-556',
-  HW_WAIT_MEM: 'FqD44dLSRwrR0PAQZ-z5-714',
-  PRED_0: 'FqD44dLSRwrR0PAQZ-z5-635',
-  PRED_1: 'FqD44dLSRwrR0PAQZ-z5-637',
-  PRED_2: 'FqD44dLSRwrR0PAQZ-z5-651',
-  PRED_3: 'FqD44dLSRwrR0PAQZ-z5-650',
 } as const;
 
 export const SCHEMA_WIRES = {
@@ -106,7 +117,6 @@ export const ALL_SCHEMA_CLASSES = [
   'node-fwd',
   'node-stall',
   'node-flush',
-  'node-fsm',
   'node-selected',
 ] as const;
 
@@ -127,23 +137,34 @@ export function computeActiveSchemaClasses(
     add(BLOCK_TO_CELL[selectedBlock], 'node-selected');
   }
 
-  // Fetch & PC
+  // IF working parts
   if (w.fetchActive) {
     add(SCHEMA_NODES.PC, 'node-active');
-    if (snap.signals['pc_en'] === 1) add(SCHEMA_WIRES.PC_EN, 'wire-data');
+    add(SCHEMA_NODES.PC_MUX_1, 'node-active');
+    if (snap.signals['pc_en'] === 1) {
+      add(SCHEMA_NODES.PC_ADD1, 'node-active');
+      add(SCHEMA_WIRES.PC_EN, 'wire-data');
+    }
+    if (!w.ex2ToRam) {
+      add(SCHEMA_NODES.MEMORY, 'node-active');
+      add(SCHEMA_NODES.RAM_ARB_MUX1, 'node-active');
+      add(SCHEMA_NODES.RAM_ARB_MUX2, 'node-active');
+    }
   }
   if (w.ramQToIfId) {
     add(SCHEMA_WIRES.INSTR, 'wire-data');
   }
   if (w.ramQToImm) {
+    add(SCHEMA_NODES.IMM_Q, 'node-active');
     add(SCHEMA_WIRES.IMM, 'wire-data');
   }
   if (w.ramQToPc) {
+    add(SCHEMA_NODES.PC_MUX_2, 'node-mem');
     add(SCHEMA_WIRES.READ_DATA_PC, 'wire-mem');
     add(SCHEMA_WIRES.LOAD_PC_MEM, 'wire-mem');
   }
 
-  // Pipeline registers state
+  // Pipeline registers (colored only when carrying valid work, stalling, or flushing)
   if (w.flushId) add(SCHEMA_NODES.IF_ID, 'node-flush');
   else if (w.stallIfId) add(SCHEMA_NODES.IF_ID, 'node-stall');
   else if (snap.stages.id.valid) add(SCHEMA_NODES.IF_ID, 'node-active');
@@ -155,13 +176,20 @@ export function computeActiveSchemaClasses(
   if (w.flushE2) add(SCHEMA_NODES.EX1_EX2, 'node-flush');
   else if (snap.stages.ex2.valid) add(SCHEMA_NODES.EX1_EX2, 'node-active');
 
-  if (snap.stages.mem.valid) add(SCHEMA_NODES.EX2_MEM, w.ex2ToRam ? 'node-mem' : 'node-active');
-  if (snap.stages.wb.valid) add(SCHEMA_NODES.MEM_WB, w.wbToRf ? 'node-wb' : 'node-active');
+  if (snap.stages.mem.valid) {
+    add(SCHEMA_NODES.EX2_MEM, w.ex2ToRam ? 'node-mem' : 'node-active');
+  }
+  if (snap.stages.wb.valid) {
+    add(SCHEMA_NODES.MEM_WB, w.wbToRf ? 'node-wb' : 'node-active');
+  }
 
-  // Decode & control
+  // ID working parts
   if (snap.stages.id.valid) {
     add(SCHEMA_NODES.CONTROL, 'node-active');
     add(SCHEMA_WIRES.OPCODES, 'wire-data');
+  }
+  if (snap.stages.id.status === 'swap-p0' || snap.stages.id.status === 'swap-p1') {
+    add(SCHEMA_NODES.SWAP_RDST_MUX, 'node-fwd');
   }
   if (w.stallIfId || w.flushId || w.swapFwdInhibit || snap.hwState !== 'IDLE') {
     add(SCHEMA_NODES.HDU, w.flushId ? 'node-flush' : 'node-stall');
@@ -170,24 +198,30 @@ export function computeActiveSchemaClasses(
     add(SCHEMA_WIRES.INT_OP, 'wire-flush');
   }
 
-  // EX1 ALU & CCR
+  // EX1 working parts
   if (w.aluActive) {
     add(SCHEMA_NODES.ALU, 'node-active');
+    add(SCHEMA_NODES.ALU_SRCB_MUX, 'node-active');
     add(SCHEMA_WIRES.ALU_OP, 'wire-data');
     add(SCHEMA_WIRES.ALU_OUT_1, 'wire-data');
   }
   if (w.inMuxActive) {
+    add(SCHEMA_NODES.IN_MUX, 'node-active');
+    add(SCHEMA_NODES.IN_PORT, 'node-active');
     add(SCHEMA_WIRES.IN_EN, 'wire-data');
   }
   if (w.ccrWrite || w.ccrClear || w.rtiRestore) {
     add(SCHEMA_NODES.CCR, w.rtiRestore ? 'node-mem' : 'node-active');
+    add(SCHEMA_NODES.CCR_MUX, w.rtiRestore ? 'node-mem' : 'node-active');
     add(w.rtiRestore ? SCHEMA_WIRES.READ_DATA_CCR : SCHEMA_WIRES.CCR_EN, w.rtiRestore ? 'wire-mem' : 'wire-data');
   }
 
-  // Forwarding
+  // Forwarding active taps
   const fEx1Ex2 = w.fwdA === FWD_EX1_EX2 || w.fwdB === FWD_EX1_EX2;
   const fEx2Mem = w.fwdA === FWD_EX2_MEM || w.fwdB === FWD_EX2_MEM;
   const fMemWb = w.fwdA === FWD_MEM_WB || w.fwdB === FWD_MEM_WB;
+  if (w.fwdA !== 0) add(SCHEMA_NODES.FWD_MUX_A, 'node-fwd');
+  if (w.fwdB !== 0) add(SCHEMA_NODES.FWD_MUX_B, 'node-fwd');
   if (fEx1Ex2 || fEx2Mem || fMemWb) {
     add(SCHEMA_NODES.FWD_UNIT, 'node-fwd');
   }
@@ -196,7 +230,15 @@ export function computeActiveSchemaClasses(
   if (fEx2Mem) add(SCHEMA_WIRES.FWD_EX2_MEM, 'wire-fwd');
   if (fMemWb) add(SCHEMA_WIRES.FWD_MEM_WB, 'wire-fwd');
 
-  // EX2 & Memory
+  // EX2 working parts
+  if (snap.stages.ex2.valid && (snap.stages.ex2.isBranch || snap.stages.ex2.isLoad || snap.stages.ex2.isStore)) {
+    add(SCHEMA_NODES.TARGET_ADD, 'node-active');
+    add(SCHEMA_NODES.E2_BASE_MUX, 'node-active');
+  }
+  if (snap.stages.ex2.valid && snap.stages.ex2.isBranch) {
+    add(SCHEMA_NODES.BRANCH_MUX, 'node-active');
+    add(SCHEMA_NODES.PC_PLUS_ADD, 'node-active');
+  }
   if (w.spUpdate) {
     add(SCHEMA_NODES.SP, 'node-active');
     add(SCHEMA_WIRES.SP_OUT, 'wire-data');
@@ -204,21 +246,28 @@ export function computeActiveSchemaClasses(
   }
   if (w.ex2ToRam) {
     add(SCHEMA_NODES.MEMORY, 'node-mem');
+    add(SCHEMA_NODES.MADDR_MUX, 'node-mem');
+    add(SCHEMA_NODES.MDATA_MUX, 'node-mem');
+    add(SCHEMA_NODES.RAM_ARB_MUX1, 'node-mem');
+    add(SCHEMA_NODES.RAM_ARB_MUX2, 'node-mem');
     add(SCHEMA_WIRES.M_ADDR_1, 'wire-mem');
     add(SCHEMA_WIRES.M_ADDR_2, 'wire-mem');
-    if (snap.ramWren) add(SCHEMA_WIRES.MEM_WRITE, 'wire-mem');
-    else add(SCHEMA_WIRES.MEM_READ, 'wire-mem');
-  } else if (w.fetchActive) {
-    add(SCHEMA_NODES.MEMORY, 'node-active');
+    add(snap.ramWren ? SCHEMA_WIRES.MEM_WRITE : SCHEMA_WIRES.MEM_READ, 'wire-mem');
   }
-  if (snap.stages.mem.valid) add(SCHEMA_WIRES.ALU_OUT_2, 'wire-data');
-  if (snap.stages.wb.valid) add(SCHEMA_WIRES.ALU_OUT_3, 'wire-data');
 
-  // OUT_Reg & WB
+  // MEM & WB working parts
+  if (snap.stages.mem.valid) {
+    add(SCHEMA_WIRES.ALU_OUT_2, 'wire-data');
+  }
   if (w.outWrite) {
     add(SCHEMA_NODES.OUT_REG, 'node-wb');
+    add(SCHEMA_NODES.OUT_PORT, 'node-wb');
+  }
+  if (snap.stages.wb.valid) {
+    add(SCHEMA_WIRES.ALU_OUT_3, 'wire-data');
   }
   if (w.wbToRf) {
+    add(SCHEMA_NODES.WB_MUX, 'node-wb');
     add(SCHEMA_NODES.RF, 'node-wb');
     add(SCHEMA_WIRES.WB_DATA, 'wire-wb');
     add(SCHEMA_WIRES.REG_WRITE, 'wire-wb');
@@ -231,23 +280,19 @@ export function computeActiveSchemaClasses(
   // Flushes / redirects
   if (w.flushId) add(SCHEMA_WIRES.FLUSH_ID, 'wire-flush');
   if (w.ex2Redirect) {
+    add(SCHEMA_NODES.MISPRED_MUX, 'node-flush');
+    add(SCHEMA_NODES.PC_MUX_3, 'node-flush');
     add(SCHEMA_WIRES.MISPREDICT_1, 'wire-flush');
     add(SCHEMA_WIRES.MISPREDICT_2, 'wire-flush');
     add(SCHEMA_WIRES.BR_DST, 'wire-flush');
     add(SCHEMA_WIRES.TARGET, 'wire-flush');
   }
 
-  // Dynamic predictor
-  if (dynamicPredict) {
+  // Dynamic predictor (only when active)
+  if (dynamicPredict && (w.dynRedirect || snap.ex2.branchTaken)) {
     add(SCHEMA_NODES.PREDICTOR, 'node-active');
-    const predMap: Record<number, string> = {
-      0: SCHEMA_NODES.PRED_0,
-      1: SCHEMA_NODES.PRED_1,
-      2: SCHEMA_NODES.PRED_2,
-      3: SCHEMA_NODES.PRED_3,
-    };
-    add(predMap[snap.predCounter] ?? SCHEMA_NODES.PRED_1, 'node-fsm');
     if (w.dynRedirect) {
+      add(SCHEMA_NODES.PC_MUX_3, 'node-active');
       add(SCHEMA_WIRES.PRED_TAKEN_1, 'wire-data');
       add(SCHEMA_WIRES.PRED_TAKEN_2, 'wire-data');
       add(SCHEMA_WIRES.IF_BR_DST, 'wire-data');
@@ -256,19 +301,6 @@ export function computeActiveSchemaClasses(
       add(SCHEMA_WIRES.BRANCH_TAKEN, 'wire-data');
     }
   }
-
-  // SWAP FSM bubble
-  add(snap.signals['swap_phase'] === 1 ? SCHEMA_NODES.SWAP_P1 : SCHEMA_NODES.SWAP_P0, 'node-fsm');
-
-  // HW INT FSM bubble
-  const hwMap: Record<string, string> = {
-    IDLE: SCHEMA_NODES.HW_IDLE,
-    DRAIN: SCHEMA_NODES.HW_DRAIN,
-    PUSH: SCHEMA_NODES.HW_PUSH,
-    LOAD: SCHEMA_NODES.HW_LOAD,
-    WAIT_MEM: SCHEMA_NODES.HW_WAIT_MEM,
-  };
-  add(hwMap[snap.hwState] ?? SCHEMA_NODES.HW_IDLE, 'node-fsm');
 
   return out;
 }

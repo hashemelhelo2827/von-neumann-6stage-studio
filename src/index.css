@@ -2,50 +2,74 @@
 
 :root {
   color-scheme: light;
-  --bg-canvas: #ffffff;
-  --bg-chrome: #f3f4f6;
+  --bg-canvas: #f7f8fa;
+  --bg-chrome: #ffffff;
   --bg-panel: #ffffff;
-  --bg-elevated: #e9ecf0;
+  --bg-elevated: #f1f3f6;
   --bg-input: #f8f9fb;
-  --border-subtle: #d5dae2;
-  --border-strong: #b4bcc8;
-  --text-primary: #14181f;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.17);
+  --text-primary: #111827;
   --text-muted: #4b5563;
-  --text-dim: #737d8c;
-  --accent: #1d3c52;
+  --text-dim: #8892a0;
+  --accent: #111827;
   --accent-contrast: #ffffff;
   --accent-active: #2563eb;
 
   --sig-data: #2563eb;
-  --sig-fwd: #c25e00;
-  --sig-stall: #b45309;
+  --sig-data-bg: #dbeafe;
+  --sig-fwd: #d97706;
+  --sig-fwd-bg: #fef3c7;
+  --sig-mem: #0d9488;
+  --sig-mem-bg: #ccfbf1;
+  --sig-wb: #16a34a;
+  --sig-wb-bg: #dcfce7;
+  --sig-stall: #ea580c;
+  --sig-stall-bg: #ffedd5;
   --sig-flush: #dc2626;
-  --sig-mem: #0f766e;
-  --sig-wb: #15803d;
+  --sig-flush-bg: #fee2e2;
+
+  --sch-fill: #f1f5f9;
+  --sch-stroke: #64748b;
+  --sch-wire: #94a3b8;
+  --sch-text: #1e293b;
+  --sch-label-bg: #f7f8fa;
 }
 
 html.dark {
   color-scheme: dark;
-  --bg-canvas: #181a1f;
-  --bg-chrome: #1e2127;
-  --bg-panel: #1b1e24;
-  --bg-elevated: #262a33;
-  --bg-input: #14161b;
-  --border-subtle: #2e333e;
-  --border-strong: #414857;
-  --text-primary: #e2e5ea;
-  --text-muted: #9aa2b0;
-  --text-dim: #6f7785;
-  --accent: #cbd5e1;
-  --accent-contrast: #14161b;
+  --bg-canvas: #0f1115;
+  --bg-chrome: #16191f;
+  --bg-panel: #16191f;
+  --bg-elevated: #1f232b;
+  --bg-input: #111318;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f1f5f9;
+  --text-muted: #9aa3b2;
+  --text-dim: #646d7c;
+  --accent: #f1f5f9;
+  --accent-contrast: #0f1115;
   --accent-active: #60a5fa;
 
   --sig-data: #60a5fa;
-  --sig-fwd: #f59e0b;
-  --sig-stall: #d97706;
-  --sig-flush: #f87171;
+  --sig-data-bg: #1d4ed844;
+  --sig-fwd: #fbbf24;
+  --sig-fwd-bg: #b4530944;
   --sig-mem: #2dd4bf;
+  --sig-mem-bg: #0f766e44;
   --sig-wb: #4ade80;
+  --sig-wb-bg: #15803d44;
+  --sig-stall: #fb923c;
+  --sig-stall-bg: #c2410c44;
+  --sig-flush: #f87171;
+  --sig-flush-bg: #b91c1c44;
+
+  --sch-fill: #1f242e;
+  --sch-stroke: #566073;
+  --sch-wire: #4a5363;
+  --sch-text: #cbd5e1;
+  --sch-label-bg: #0f1115;
 }
 
 * {
@@ -73,11 +97,11 @@ pre {
   font-variant-numeric: tabular-nums;
 }
 
-/* Draw.io real schematic host styling */
+/* Monochrome idle Draw.io schematic: ONLY active working parts get color */
 .schema-host svg {
   display: block;
-  width: 4721px;
-  height: 2269px;
+  width: 3770px;
+  height: 2020px;
   overflow: visible;
   color-scheme: light !important;
 }
@@ -86,16 +110,49 @@ html.dark .schema-host svg {
   color-scheme: dark !important;
 }
 
-.schema-host g[data-cell-id] {
-  transition: opacity 120ms ease;
+.schema-host svg rect,
+.schema-host svg ellipse,
+.schema-host svg polygon {
+  fill: var(--sch-fill) !important;
+  stroke: var(--sch-stroke) !important;
+  stroke-width: 2.6px !important;
+  transition: fill 160ms ease, stroke 160ms ease, stroke-width 160ms ease;
+}
+
+/* Wires stay quiet gray unless active */
+.schema-host svg g[data-cell-id] path {
+  stroke: var(--sch-wire) !important;
+  stroke-width: 2.4px !important;
+  fill: none !important;
+  transition: stroke 160ms ease, stroke-width 160ms ease;
+}
+
+/* Filled arrowheads / MUX trapezoids drawn with <path> inside node groups */
+.schema-host svg g[data-cell-id] path[fill]:not([fill="none"]) {
+  fill: var(--sch-wire) !important;
+}
+
+/* Node text shapes stay clean and legible against neutral fills */
+.schema-host svg foreignObject div,
+.schema-host svg foreignObject font,
+.schema-host svg foreignObject span,
+.schema-host svg foreignObject b,
+.schema-host svg text {
+  color: var(--sch-text) !important;
+  fill: var(--sch-text) !important;
+}
+
+/* Edge labels sit softly on canvas bg */
+.schema-host svg g[data-cell-id] foreignObject div[style*="background-color"] {
+  background-color: var(--sch-label-bg) !important;
 }
 
 .schema-host g[data-cell-id].is-clickable {
   cursor: pointer;
 }
 
-.schema-host g[data-cell-id].is-clickable:hover > g > rect,
-.schema-host g[data-cell-id].is-clickable:hover > g > ellipse {
+.schema-host g[data-cell-id].is-clickable:hover rect,
+.schema-host g[data-cell-id].is-clickable:hover ellipse {
   stroke: var(--accent-active) !important;
   stroke-width: 3px !important;
 }
@@ -109,93 +166,162 @@ html.dark .schema-host svg {
   }
 }
 
+/* Active working nodes */
+.schema-host g[data-cell-id].node-active rect,
+.schema-host g[data-cell-id].node-active ellipse,
+.schema-host g[data-cell-id].node-active polygon {
+  fill: var(--sig-data-bg) !important;
+  stroke: var(--sig-data) !important;
+  stroke-width: 6.5px !important;
+}
+.schema-host g[data-cell-id].node-active foreignObject div,
+.schema-host g[data-cell-id].node-active foreignObject font,
+.schema-host g[data-cell-id].node-active foreignObject b {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+.schema-host g[data-cell-id].node-mem rect,
+.schema-host g[data-cell-id].node-mem ellipse {
+  fill: var(--sig-mem-bg) !important;
+  stroke: var(--sig-mem) !important;
+  stroke-width: 7px !important;
+}
+.schema-host g[data-cell-id].node-mem foreignObject div,
+.schema-host g[data-cell-id].node-mem foreignObject font {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+.schema-host g[data-cell-id].node-fwd rect,
+.schema-host g[data-cell-id].node-fwd ellipse {
+  fill: var(--sig-fwd-bg) !important;
+  stroke: var(--sig-fwd) !important;
+  stroke-width: 7px !important;
+}
+.schema-host g[data-cell-id].node-fwd foreignObject div,
+.schema-host g[data-cell-id].node-fwd foreignObject font {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+.schema-host g[data-cell-id].node-wb rect,
+.schema-host g[data-cell-id].node-wb ellipse {
+  fill: var(--sig-wb-bg) !important;
+  stroke: var(--sig-wb) !important;
+  stroke-width: 7px !important;
+}
+.schema-host g[data-cell-id].node-wb foreignObject div,
+.schema-host g[data-cell-id].node-wb foreignObject font {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+.schema-host g[data-cell-id].node-stall rect,
+.schema-host g[data-cell-id].node-stall ellipse {
+  fill: var(--sig-stall-bg) !important;
+  stroke: var(--sig-stall) !important;
+  stroke-width: 7px !important;
+}
+.schema-host g[data-cell-id].node-stall foreignObject div,
+.schema-host g[data-cell-id].node-stall foreignObject font {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+.schema-host g[data-cell-id].node-flush rect,
+.schema-host g[data-cell-id].node-flush ellipse {
+  fill: var(--sig-flush-bg) !important;
+  stroke: var(--sig-flush) !important;
+  stroke-width: 7px !important;
+}
+.schema-host g[data-cell-id].node-flush foreignObject div,
+.schema-host g[data-cell-id].node-flush foreignObject font {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+.schema-host g[data-cell-id].node-selected rect,
+.schema-host g[data-cell-id].node-selected ellipse {
+  stroke: var(--text-primary) !important;
+  stroke-width: 8px !important;
+}
+
+/* Active colored wires */
 .schema-host g[data-cell-id].wire-data path {
   stroke: var(--sig-data) !important;
-  stroke-width: 4px !important;
-  stroke-dasharray: 14 8 !important;
-  animation: wire-march 0.9s linear infinite;
+  stroke-width: 7px !important;
+  stroke-dasharray: 22 12 !important;
+  animation: wire-march 0.85s linear infinite;
+}
+.schema-host g[data-cell-id].wire-data path[fill]:not([fill="none"]) {
+  fill: var(--sig-data) !important;
+  stroke-dasharray: none !important;
+  animation: none !important;
 }
 
 .schema-host g[data-cell-id].wire-fwd path {
   stroke: var(--sig-fwd) !important;
-  stroke-width: 4.5px !important;
-  stroke-dasharray: 14 8 !important;
+  stroke-width: 7.5px !important;
+  stroke-dasharray: 22 12 !important;
   animation: wire-march 0.65s linear infinite;
+}
+.schema-host g[data-cell-id].wire-fwd path[fill]:not([fill="none"]) {
+  fill: var(--sig-fwd) !important;
+  stroke-dasharray: none !important;
+  animation: none !important;
 }
 
 .schema-host g[data-cell-id].wire-mem path {
   stroke: var(--sig-mem) !important;
-  stroke-width: 4.2px !important;
-  stroke-dasharray: 14 8 !important;
+  stroke-width: 7.5px !important;
+  stroke-dasharray: 22 12 !important;
   animation: wire-march 0.7s linear infinite;
+}
+.schema-host g[data-cell-id].wire-mem path[fill]:not([fill="none"]) {
+  fill: var(--sig-mem) !important;
+  stroke-dasharray: none !important;
+  animation: none !important;
 }
 
 .schema-host g[data-cell-id].wire-wb path {
   stroke: var(--sig-wb) !important;
-  stroke-width: 4px !important;
-  stroke-dasharray: 14 8 !important;
+  stroke-width: 7px !important;
+  stroke-dasharray: 22 12 !important;
   animation: wire-march 0.8s linear infinite;
+}
+.schema-host g[data-cell-id].wire-wb path[fill]:not([fill="none"]) {
+  fill: var(--sig-wb) !important;
+  stroke-dasharray: none !important;
+  animation: none !important;
 }
 
 .schema-host g[data-cell-id].wire-flush path {
   stroke: var(--sig-flush) !important;
-  stroke-width: 4.5px !important;
-  stroke-dasharray: 12 7 !important;
+  stroke-width: 8px !important;
+  stroke-dasharray: 18 10 !important;
   animation: wire-march 0.5s linear infinite;
+}
+.schema-host g[data-cell-id].wire-flush path[fill]:not([fill="none"]) {
+  fill: var(--sig-flush) !important;
+  stroke-dasharray: none !important;
+  animation: none !important;
 }
 
 .schema-host g[data-cell-id].wire-stall path {
   stroke: var(--sig-stall) !important;
-  stroke-width: 4px !important;
-  stroke-dasharray: 10 8 !important;
+  stroke-width: 7px !important;
+  stroke-dasharray: 14 10 !important;
 }
 
-.schema-host g[data-cell-id].node-active > g > rect,
-.schema-host g[data-cell-id].node-active > g > ellipse {
-  stroke: var(--sig-data) !important;
-  stroke-width: 4.5px !important;
-}
-
-.schema-host g[data-cell-id].node-mem > g > rect {
-  stroke: var(--sig-mem) !important;
-  stroke-width: 5px !important;
-}
-
-.schema-host g[data-cell-id].node-wb > g > rect {
-  stroke: var(--sig-wb) !important;
-  stroke-width: 4.5px !important;
-}
-
-.schema-host g[data-cell-id].node-fwd > g > rect {
-  stroke: var(--sig-fwd) !important;
-  stroke-width: 4.5px !important;
-}
-
-.schema-host g[data-cell-id].node-stall > g > rect {
-  stroke: var(--sig-stall) !important;
-  stroke-width: 5px !important;
-}
-
-.schema-host g[data-cell-id].node-flush > g > rect {
-  stroke: var(--sig-flush) !important;
-  stroke-width: 5px !important;
-}
-
-.schema-host g[data-cell-id].node-fsm > g > ellipse,
-.schema-host g[data-cell-id].node-fsm > g > rect {
-  stroke: var(--accent-active) !important;
-  stroke-width: 6px !important;
-}
-
-.schema-host g[data-cell-id].node-selected > g > rect,
-.schema-host g[data-cell-id].node-selected > g > ellipse {
-  stroke: #111827 !important;
-  stroke-width: 6px !important;
-}
-
-html.dark .schema-host g[data-cell-id].node-selected > g > rect,
-html.dark .schema-host g[data-cell-id].node-selected > g > ellipse {
-  stroke: #f8fafc !important;
+/* Active edge labels become sharp */
+.schema-host g[data-cell-id].wire-data foreignObject div,
+.schema-host g[data-cell-id].wire-fwd foreignObject div,
+.schema-host g[data-cell-id].wire-mem foreignObject div,
+.schema-host g[data-cell-id].wire-wb foreignObject div,
+.schema-host g[data-cell-id].wire-flush foreignObject div {
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
 }
 
 /* Subtle Monaco gutter markers */
@@ -205,30 +331,20 @@ html.dark .schema-host g[data-cell-id].node-selected > g > ellipse {
 .stage-gutter-ex2,
 .stage-gutter-mem,
 .stage-gutter-wb {
-  border-left: 3px solid var(--accent);
-  background: rgba(29, 60, 82, 0.08);
-}
-
-html.dark .stage-gutter-if,
-html.dark .stage-gutter-id,
-html.dark .stage-gutter-ex1,
-html.dark .stage-gutter-ex2,
-html.dark .stage-gutter-mem,
-html.dark .stage-gutter-wb {
-  border-left: 3px solid var(--accent-active);
-  background: rgba(96, 165, 250, 0.14);
+  border-left: 2.5px solid var(--accent-active);
+  background: rgba(37, 99, 235, 0.08);
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--bg-chrome);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);
-  border-radius: 2px;
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-dim);

@@ -1,23 +1,13 @@
 import { useEffect, useRef, useState, useCallback, WheelEvent, PointerEvent } from 'react';
 import { hex } from '../core/isa';
 import {
-  ALL_SCHEMA_CLASSES,
   CLICKABLE_CELL_TO_BLOCK,
-  SCHEMA_HEIGHT,
-  SCHEMA_WIDTH,
+  SCHEMA_VIEWBOX,
   computeActiveSchemaClasses,
 } from '../core/schemaMap';
 import { useSimulatorStore } from '../store/useSimulatorStore';
 
-type CameraPreset = 'datapath' | 'full' | 'fsms';
-
-const PRESET_BOXES: Record<CameraPreset, { x: number; y: number; w: number; h: number }> = {
-  datapath: { x: 960, y: 110, w: 3720, h: 1960 },
-  full: { x: 0, y: 0, w: SCHEMA_WIDTH, h: SCHEMA_HEIGHT },
-  fsms: { x: 0, y: 980, w: 1100, h: 1120 },
-};
-
-const STAGE_STRIP_KEYS: Array<{ key: 'if' | 'id' | 'ex1' | 'ex2' | 'mem' | 'wb'; label: string }> = [
+const STAGES: Array<{ key: 'if' | 'id' | 'ex1' | 'ex2' | 'mem' | 'wb'; label: string }> = [
   { key: 'if', label: 'IF' },
   { key: 'id', label: 'ID' },
   { key: 'ex1', label: 'EX1' },
@@ -35,22 +25,21 @@ export function ProcessorSchematic() {
   const prevClassesRef = useRef<Record<string, string[]>>({});
   const [svgReady, setSvgReady] = useState(false);
   const [svgError, setSvgError] = useState<string | null>(null);
-  const [preset, setPreset] = useState<CameraPreset>('datapath');
-  const [view, setView] = useState({ x: 0, y: 0, scale: 0.25 });
+  const [view, setView] = useState({ x: 0, y: 0, scale: 0.28 });
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
-  const fitBox = useCallback((boxKey: CameraPreset) => {
+  const fitDatapath = useCallback(() => {
     const vp = viewportRef.current;
     if (!vp) return;
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
     if (vw < 10 || vh < 10) return;
-    const box = PRESET_BOXES[boxKey];
-    const pad = 20;
-    const scale = Math.min((vw - pad * 2) / box.w, (vh - pad * 2) / box.h);
-    const x = (vw - box.w * scale) / 2 - box.x * scale;
-    const y = (vh - box.h * scale) / 2 - box.y * scale;
-    setPreset(boxKey);
+    const padX = 20;
+    const padTop = 58;
+    const padBottom = 42;
+    const scale = Math.min((vw - padX * 2) / SCHEMA_VIEWBOX.w, (vh - padTop - padBottom) / SCHEMA_VIEWBOX.h);
+    const x = (vw - SCHEMA_VIEWBOX.w * scale) / 2;
+    const y = padTop + (vh - padTop - padBottom - SCHEMA_VIEWBOX.h * scale) / 2;
     setView({ x, y, scale });
   }, []);
 
@@ -63,15 +52,13 @@ export function ProcessorSchematic() {
       })
       .then((raw) => {
         if (cancelled || !svgHostRef.current) return;
-        const cleaned = raw
-          .replace(/<\?xml[^>]*\?>/i, '')
-          .replace(/<!DOCTYPE[^>]*>/i, '');
-        svgHostRef.current.innerHTML = cleaned;
+        svgHostRef.current.innerHTML = raw;
         const svgEl = svgHostRef.current.querySelector('svg');
         if (svgEl) {
-          svgEl.setAttribute('width', String(SCHEMA_WIDTH));
-          svgEl.setAttribute('height', String(SCHEMA_HEIGHT));
-          svgEl.style.background = 'transparent';
+          svgEl.setAttribute('viewBox', `${SCHEMA_VIEWBOX.x} ${SCHEMA_VIEWBOX.y} ${SCHEMA_VIEWBOX.w} ${SCHEMA_VIEWBOX.h}`);
+          svgEl.setAttribute('width', String(SCHEMA_VIEWBOX.w));
+          svgEl.setAttribute('height', String(SCHEMA_VIEWBOX.h));
+          svgEl.setAttribute('style', `background: transparent; background-color: transparent; color-scheme: ${theme};`);
           for (const cellId of Object.keys(CLICKABLE_CELL_TO_BLOCK)) {
             const node = svgEl.querySelector(`g[data-cell-id="${cellId}"]`);
             if (node) node.classList.add('is-clickable');
@@ -86,35 +73,32 @@ export function ProcessorSchematic() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  useEffect(() => {
-    if (!svgReady) return;
-    fitBox('datapath');
-    const vp = viewportRef.current;
-    if (!vp) return;
-    const ro = new ResizeObserver(() => fitBox(preset));
-    ro.observe(vp);
-    return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [svgReady]);
+  }, []);
 
   useEffect(() => {
     if (!svgReady || !svgHostRef.current) return;
     const svgEl = svgHostRef.current.querySelector('svg');
     if (svgEl) {
-      svgEl.style.colorScheme = theme;
-      // Also rewrite inline light-dark() fallback explicitly on the root style attr
       svgEl.setAttribute('style', `background: transparent; background-color: transparent; color-scheme: ${theme};`);
     }
   }, [svgReady, theme]);
+
+  useEffect(() => {
+    if (!svgReady) return;
+    fitDatapath();
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const ro = new ResizeObserver(() => fitDatapath());
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, [svgReady, fitDatapath]);
 
   useEffect(() => {
     if (!svgReady || !svgHostRef.current || !snap) return;
     const host = svgHostRef.current;
     const next = computeActiveSchemaClasses(snap, dynamicPredict, selectedBlock);
     const prev = prevClassesRef.current;
-
     const allIds = new Set([...Object.keys(prev), ...Object.keys(next)]);
     for (const id of allIds) {
       const el = host.querySelector(`g[data-cell-id="${id}"]`);
@@ -129,14 +113,6 @@ export function ProcessorSchematic() {
       }
     }
     prevClassesRef.current = next;
-
-    return () => {
-      if (!svgHostRef.current) return;
-      for (const id of Object.keys(prevClassesRef.current)) {
-        const el = svgHostRef.current.querySelector(`g[data-cell-id="${id}"]`);
-        if (el) el.classList.remove(...ALL_SCHEMA_CLASSES);
-      }
-    };
   }, [svgReady, snap, dynamicPredict, selectedBlock]);
 
   const handleHostClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -163,7 +139,7 @@ export function ProcessorSchematic() {
     const my = e.clientY - rect.top;
     const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
     setView((prev) => {
-      const nextScale = Math.max(0.1, Math.min(2.4, prev.scale * factor));
+      const nextScale = Math.max(0.14, Math.min(2.2, prev.scale * factor));
       const worldX = (mx - prev.x) / prev.scale;
       const worldY = (my - prev.y) / prev.scale;
       return {
@@ -198,7 +174,7 @@ export function ProcessorSchematic() {
     const mx = vp.clientWidth / 2;
     const my = vp.clientHeight / 2;
     setView((prev) => {
-      const nextScale = Math.max(0.1, Math.min(2.4, prev.scale * factor));
+      const nextScale = Math.max(0.14, Math.min(2.2, prev.scale * factor));
       const worldX = (mx - prev.x) / prev.scale;
       const worldY = (my - prev.y) / prev.scale;
       return { scale: nextScale, x: mx - worldX * nextScale, y: my - worldY * nextScale };
@@ -209,104 +185,87 @@ export function ProcessorSchematic() {
 
   return (
     <section
-      className="flex flex-col flex-1 min-w-0 min-h-0 relative overflow-hidden"
+      className="flex-1 min-w-0 min-h-0 relative overflow-hidden select-none"
       style={{ backgroundColor: 'var(--bg-canvas)' }}
     >
-      {/* Flat status + camera bar */}
-      <div
-        className="flex items-center justify-between gap-2 px-3 h-8 border-b shrink-0 text-[11px] font-mono"
-        style={{ backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
-      >
-        <div className="flex items-center gap-2 min-w-0 overflow-hidden whitespace-nowrap">
-          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>C{snap.cycle}</span>
-          <span style={{ color: 'var(--border-strong)' }}>|</span>
-          {snap.events.length === 0 ? (
-            <span style={{ color: 'var(--text-dim)' }}>pipeline advance</span>
-          ) : (
-            <span className="truncate" style={{ color: 'var(--text-muted)' }}>
-              {snap.events.map((e) => e.label).join('  ·  ')}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          {(['datapath', 'full', 'fsms'] as const).map((key) => (
-            <button
-              key={key}
-              onClick={() => fitBox(key)}
-              className="h-6 px-2 rounded-[3px] border text-[10.5px] font-sans font-medium cursor-pointer"
-              style={{
-                backgroundColor: preset === key ? 'var(--accent)' : 'var(--bg-panel)',
-                borderColor: preset === key ? 'var(--accent)' : 'var(--border-strong)',
-                color: preset === key ? 'var(--accent-contrast)' : 'var(--text-muted)',
-              }}
-            >
-              {key === 'datapath' ? 'Datapath' : key === 'full' ? 'Full' : 'FSMs'}
-            </button>
-          ))}
-          <span className="mx-1 h-4 w-px" style={{ backgroundColor: 'var(--border-subtle)' }} />
-          <button
-            onClick={() => zoomCenter(1 / 1.2)}
-            className="h-6 w-6 rounded-[3px] border text-xs cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-            title="Zoom out"
-          >
-            −
-          </button>
-          <span className="w-9 text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>
-            {Math.round(view.scale * 100)}%
+      {/* Floating minimal stage readout bar */}
+      <div className="absolute top-2.5 left-3 right-3 z-20 flex flex-col items-start gap-1.5 pointer-events-none">
+        <div
+          className="flex items-center gap-0.5 rounded-lg p-1 border shadow-sm pointer-events-auto max-w-full overflow-x-auto"
+          style={{
+            backgroundColor: theme === 'dark' ? 'rgba(22, 25, 31, 0.9)' : 'rgba(255, 255, 255, 0.94)',
+            borderColor: 'var(--border-subtle)',
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <span className="px-1.5 text-[10.5px] font-mono font-semibold shrink-0" style={{ color: 'var(--text-primary)' }}>
+            C{snap.cycle}
           </span>
-          <button
-            onClick={() => zoomCenter(1.2)}
-            className="h-6 w-6 rounded-[3px] border text-xs cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-            title="Zoom in"
-          >
-            +
-          </button>
-        </div>
-      </div>
-
-      {/* Compact 6-stage pipeline strip (never covers schematic wires) */}
-      <div
-        className="grid grid-cols-6 border-b shrink-0 font-mono text-[10.5px]"
-        style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}
-      >
-        {STAGE_STRIP_KEYS.map((st, idx) => {
-          const slot = snap.stages[st.key];
-          const color =
-            slot.status === 'flush'
+          {STAGES.map((st) => {
+            const slot = snap.stages[st.key];
+            const isFlush = slot.status === 'flush';
+            const isStall = slot.status === 'stall' || slot.status === 'bubble';
+            const isSwap = slot.status === 'swap-p0' || slot.status === 'swap-p1';
+            const isHalt = slot.status === 'halt';
+            const bg = isFlush
+              ? 'var(--sig-flush-bg)'
+              : isStall
+              ? 'var(--sig-stall-bg)'
+              : isSwap
+              ? 'var(--sig-fwd-bg)'
+              : isHalt
+              ? 'var(--sig-wb-bg)'
+              : slot.valid
+              ? 'var(--sig-data-bg)'
+              : 'transparent';
+            const fg = isFlush
               ? 'var(--sig-flush)'
-              : slot.status === 'stall' || slot.status === 'bubble'
+              : isStall
               ? 'var(--sig-stall)'
-              : slot.status === 'swap-p0' || slot.status === 'swap-p1'
+              : isSwap
               ? 'var(--sig-fwd)'
-              : slot.status === 'halt'
+              : isHalt
               ? 'var(--sig-wb)'
               : slot.valid
-              ? 'var(--text-primary)'
+              ? 'var(--sig-data)'
               : 'var(--text-dim)';
-          return (
-            <div
-              key={st.key}
-              className={`px-2 py-1 min-w-0 flex items-center justify-between gap-1 ${idx > 0 ? 'border-l' : ''}`}
-              style={{ borderColor: 'var(--border-subtle)' }}
-            >
-              <span className="font-semibold shrink-0" style={{ color: 'var(--text-muted)' }}>
-                {st.label}
-              </span>
-              <span className="truncate" style={{ color }} title={slot.text}>
-                {slot.valid ? slot.shortText : slot.status === 'bubble' ? 'BUBBLE' : '—'}
-              </span>
-            </div>
-          );
-        })}
+            return (
+              <div
+                key={st.key}
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] whitespace-nowrap shrink-0"
+                style={{ backgroundColor: bg }}
+                title={slot.text}
+              >
+                <span className="font-semibold opacity-75" style={{ color: fg }}>
+                  {st.label}
+                </span>
+                <span style={{ color: slot.valid ? fg : 'var(--text-dim)' }}>
+                  {slot.valid ? slot.shortText : slot.status === 'bubble' ? 'BUB' : '—'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {snap.events.length > 0 && (
+          <div
+            className="px-2 py-0.5 rounded-md border font-mono text-[10px] whitespace-nowrap max-w-full truncate pointer-events-auto"
+            style={{
+              backgroundColor: theme === 'dark' ? 'rgba(22, 25, 31, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-muted)',
+              backdropFilter: 'blur(6px)',
+            }}
+          >
+            {snap.events.map((e) => e.label).join('  ·  ')}
+          </div>
+        )}
       </div>
 
-      {/* Pan/zoom schematic viewport */}
+      {/* Full-bleed pan/zoom schematic canvas */}
       <div
         ref={viewportRef}
-        className="flex-1 min-h-0 relative overflow-hidden cursor-grab active:cursor-grabbing select-none"
+        className="w-full h-full relative overflow-hidden cursor-grab active:cursor-grabbing"
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -314,7 +273,7 @@ export function ProcessorSchematic() {
         onPointerLeave={handlePointerUp}
       >
         {svgError && (
-          <div className="p-4 text-xs font-mono" style={{ color: 'var(--sig-flush)' }}>
+          <div className="p-6 pt-16 text-xs font-mono" style={{ color: 'var(--sig-flush)' }}>
             Failed to load schematic: {svgError}
           </div>
         )}
@@ -324,76 +283,126 @@ export function ProcessorSchematic() {
             position: 'absolute',
             left: 0,
             top: 0,
-            width: SCHEMA_WIDTH,
-            height: SCHEMA_HEIGHT,
+            width: SCHEMA_VIEWBOX.w,
+            height: SCHEMA_VIEWBOX.h,
             transformOrigin: '0 0',
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
             willChange: 'transform',
           }}
         >
-          <div ref={svgHostRef} className="schema-host" onClick={handleHostClick} />
+          <div
+            ref={svgHostRef}
+            className="schema-host"
+            onClick={handleHostClick}
+            style={{ position: 'absolute', left: 0, top: 0 }}
+          />
 
-          {/* Synchronized live CAD annotation overlay in exact Draw.io coordinates */}
+          {/* Live value tags ONLY on key/active datapath points */}
           {svgReady && (
             <svg
-              viewBox={`0 0 ${SCHEMA_WIDTH} ${SCHEMA_HEIGHT}`}
-              width={SCHEMA_WIDTH}
-              height={SCHEMA_HEIGHT}
-              style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }}
+              viewBox={`${SCHEMA_VIEWBOX.x} ${SCHEMA_VIEWBOX.y} ${SCHEMA_VIEWBOX.w} ${SCHEMA_VIEWBOX.h}`}
+              width={SCHEMA_VIEWBOX.w}
+              height={SCHEMA_VIEWBOX.h}
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                pointerEvents: 'none',
+                overflow: 'visible',
+              }}
             >
-              {/* Live unit value badges anchored directly at Draw.io blocks */}
+              {/* PC */}
               <g>
-                <rect x={1276} y={1088} width={122} height={42} rx={4} fill="var(--bg-panel)" stroke="var(--sig-data)" strokeWidth={3} />
-                <text x={1337} y={1117} textAnchor="middle" fill="var(--sig-data)" fontSize="25" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                <rect x={1272} y={1084} width={130} height={44} rx={6} fill="var(--sig-data-bg)" stroke="var(--sig-data)" strokeWidth={3} />
+                <text x={1337} y={1114} textAnchor="middle" fill="var(--sig-data)" fontSize="25" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                   0x{hex(snap.pc, 3)}
                 </text>
               </g>
 
-              {/* CCR live badge */}
+              {/* CCR */}
               <g>
-                <rect x={2715} y={620} width={190} height={42} rx={4} fill="var(--bg-panel)" stroke="var(--border-strong)" strokeWidth={3} />
-                <text x={2810} y={649} textAnchor="middle" fill="var(--text-primary)" fontSize="24" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                <rect
+                  x={2715}
+                  y={618}
+                  width={190}
+                  height={44}
+                  rx={6}
+                  fill={snap.wires.ccrWrite || snap.wires.ccrClear || snap.wires.rtiRestore ? 'var(--sig-data-bg)' : 'var(--bg-panel)'}
+                  stroke={snap.wires.ccrWrite || snap.wires.ccrClear || snap.wires.rtiRestore ? 'var(--sig-data)' : 'var(--border-strong)'}
+                  strokeWidth={2.5}
+                />
+                <text x={2810} y={648} textAnchor="middle" fill="var(--text-primary)" fontSize="24" fontWeight="600" fontFamily="JetBrains Mono, monospace">
                   Z={snap.ccr.z} N={snap.ccr.n} C={snap.ccr.c}
                 </text>
               </g>
 
-              {/* ALU live badge */}
-              <g>
-                <rect x={2525} y={1324} width={250} height={44} rx={4} fill="var(--bg-panel)" stroke={snap.wires.aluActive ? 'var(--sig-data)' : 'var(--border-subtle)'} strokeWidth={3} />
-                <text x={2650} y={1354} textAnchor="middle" fill={snap.wires.aluActive ? 'var(--sig-data)' : 'var(--text-dim)'} fontSize="23" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                  {snap.alu.op} → {hex(snap.alu.result, 8)}
-                </text>
-              </g>
+              {/* ALU (only shown when active) */}
+              {snap.wires.aluActive && (
+                <g>
+                  <rect x={2515} y={1326} width={270} height={46} rx={6} fill="var(--sig-data-bg)" stroke="var(--sig-data)" strokeWidth={3} />
+                  <text x={2650} y={1357} textAnchor="middle" fill="var(--sig-data)" fontSize="23" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                    {snap.alu.op} → {hex(snap.alu.result, 8)}
+                  </text>
+                </g>
+              )}
 
-              {/* SP live badge */}
+              {/* SP */}
               <g>
-                <rect x={3075} y={1434} width={148} height={42} rx={4} fill="var(--bg-panel)" stroke={snap.wires.spUpdate ? 'var(--sig-data)' : 'var(--border-strong)'} strokeWidth={3} />
-                <text x={3149} y={1463} textAnchor="middle" fill="var(--text-primary)" fontSize="24" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                <rect
+                  x={3072}
+                  y={1436}
+                  width={154}
+                  height={44}
+                  rx={6}
+                  fill={snap.wires.spUpdate ? 'var(--sig-data-bg)' : 'var(--bg-panel)'}
+                  stroke={snap.wires.spUpdate ? 'var(--sig-data)' : 'var(--border-strong)'}
+                  strokeWidth={2.5}
+                />
+                <text x={3149} y={1466} textAnchor="middle" fill="var(--text-primary)" fontSize="24" fontWeight="600" fontFamily="JetBrains Mono, monospace">
                   SP={hex(snap.sp, 3)}
                 </text>
               </g>
 
-              {/* Memory port arbitration badge */}
+              {/* Memory access */}
               <g>
-                <rect x={2445} y={1902} width={430} height={46} rx={4} fill="var(--bg-panel)" stroke={snap.dataReq ? 'var(--sig-mem)' : 'var(--sig-data)'} strokeWidth={3} />
-                <text x={2660} y={1933} textAnchor="middle" fill={snap.dataReq ? 'var(--sig-mem)' : 'var(--sig-data)'} fontSize="24" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                  {snap.dataReq ? `EX2 ${snap.ramWren ? 'WR' : 'RD'} @0x${hex(snap.ramAddr, 3)}` : `IF RD @0x${hex(snap.ramAddr, 3)}`} · q={hex(snap.ramQ, 8)}
+                <rect
+                  x={2442}
+                  y={1902}
+                  width={436}
+                  height={46}
+                  rx={6}
+                  fill={snap.dataReq ? 'var(--sig-mem-bg)' : 'var(--sig-data-bg)'}
+                  stroke={snap.dataReq ? 'var(--sig-mem)' : 'var(--sig-data)'}
+                  strokeWidth={3}
+                />
+                <text
+                  x={2660}
+                  y={1933}
+                  textAnchor="middle"
+                  fill={snap.dataReq ? 'var(--sig-mem)' : 'var(--sig-data)'}
+                  fontSize="24"
+                  fontWeight="700"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {snap.dataReq ? `EX2 ${snap.ramWren ? 'WR' : 'RD'} @0x${hex(snap.ramAddr, 3)}` : `IF RD @0x${hex(snap.ramAddr, 3)}`} · {hex(snap.ramQ, 8)}
                 </text>
               </g>
 
-              {/* OUT Reg live badge */}
-              <g>
-                <rect x={3808} y={1344} width={186} height={42} rx={4} fill="var(--bg-panel)" stroke={snap.wires.outWrite ? 'var(--sig-wb)' : 'var(--border-strong)'} strokeWidth={3} />
-                <text x={3901} y={1373} textAnchor="middle" fill={snap.wires.outWrite ? 'var(--sig-wb)' : 'var(--text-primary)'} fontSize="23" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                  {hex(snap.outPort, 8)}
-                </text>
-              </g>
+              {/* OUT Reg (highlighted on write) */}
+              {snap.wires.outWrite && (
+                <g>
+                  <rect x={3806} y={1346} width={190} height={44} rx={6} fill="var(--sig-wb-bg)" stroke="var(--sig-wb)" strokeWidth={3} />
+                  <text x={3901} y={1376} textAnchor="middle" fill="var(--sig-wb)" fontSize="23" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                    OUT={hex(snap.outPort, 6)}
+                  </text>
+                </g>
+              )}
 
-              {/* Active WB writeback badge */}
+              {/* WB writeback (only when writing) */}
               {snap.wb.we && (
                 <g>
-                  <rect x={4270} y={1175} width={285} height={46} rx={4} fill="var(--bg-panel)" stroke="var(--sig-wb)" strokeWidth={3.5} />
-                  <text x={4412} y={1206} textAnchor="middle" fill="var(--sig-wb)" fontSize="24" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                  <rect x={4265} y={1175} width={290} height={46} rx={6} fill="var(--sig-wb-bg)" stroke="var(--sig-wb)" strokeWidth={3.5} />
+                  <text x={4410} y={1206} textAnchor="middle" fill="var(--sig-wb)" fontSize="24" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                     R{snap.wb.rdst} ← {hex(snap.wb.data, 8)}
                   </text>
                 </g>
@@ -403,20 +412,56 @@ export function ProcessorSchematic() {
         </div>
       </div>
 
-      {/* Minimal CAD footer */}
+      {/* Floating subtle legend (bottom-left) */}
       <div
-        className="flex items-center justify-between gap-3 px-3 h-6 border-t shrink-0 text-[10px] font-mono overflow-x-auto whitespace-nowrap"
-        style={{ backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)', color: 'var(--text-dim)' }}
+        className="absolute bottom-3 left-3 z-20 flex items-center gap-3 px-2.5 py-1 rounded-md border shadow-sm text-[10.5px] font-medium"
+        style={{
+          backgroundColor: theme === 'dark' ? 'rgba(22, 25, 31, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-muted)',
+          backdropFilter: 'blur(8px)',
+        }}
       >
-        <div className="flex items-center gap-3">
-          <span><b style={{ color: 'var(--sig-data)' }}>—</b> Data/Fetch</span>
-          <span><b style={{ color: 'var(--sig-fwd)' }}>—</b> Forward</span>
-          <span><b style={{ color: 'var(--sig-mem)' }}>—</b> Memory</span>
-          <span><b style={{ color: 'var(--sig-wb)' }}>—</b> Writeback</span>
-          <span><b style={{ color: 'var(--sig-stall)' }}>—</b> Stall</span>
-          <span><b style={{ color: 'var(--sig-flush)' }}>—</b> Flush/Redirect</span>
-        </div>
-        <span>Scroll zoom · Drag pan · Click unit</span>
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sig-data)' }} />Active</span>
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sig-fwd)' }} />Forward</span>
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sig-mem)' }} />Memory</span>
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sig-wb)' }} />Writeback</span>
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sig-flush)' }} />Flush</span>
+      </div>
+
+      {/* Floating zoom controls (bottom-right) */}
+      <div
+        className="absolute bottom-3 right-3 z-20 flex items-center rounded-md border shadow-sm overflow-hidden text-[11px] font-mono"
+        style={{
+          backgroundColor: theme === 'dark' ? 'rgba(22, 25, 31, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+          borderColor: 'var(--border-subtle)',
+          backdropFilter: 'blur(8px)',
+        }}
+      >
+        <button
+          onClick={() => zoomCenter(1 / 1.2)}
+          className="h-7 w-7 cursor-pointer hover:opacity-70"
+          style={{ color: 'var(--text-primary)' }}
+          title="Zoom out"
+        >
+          −
+        </button>
+        <button
+          onClick={fitDatapath}
+          className="h-7 px-2 border-x cursor-pointer hover:opacity-70"
+          style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+          title="Fit datapath"
+        >
+          {Math.round(view.scale * 100)}%
+        </button>
+        <button
+          onClick={() => zoomCenter(1.2)}
+          className="h-7 w-7 cursor-pointer hover:opacity-70"
+          style={{ color: 'var(--text-primary)' }}
+          title="Zoom in"
+        >
+          +
+        </button>
       </div>
     </section>
   );

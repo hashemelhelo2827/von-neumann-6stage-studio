@@ -88,7 +88,7 @@ export const useSimulatorStore = create<SimulatorState>((set, get) => ({
   editorTab: 'asm',
   inspectorOpen: true,
   inspectorTab: 'state',
-  waveformOpen: true,
+  waveformOpen: false,
   theme: 'light',
 
   selectDemo: (id) => {

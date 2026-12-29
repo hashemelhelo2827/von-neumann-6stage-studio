@@ -1,11 +1,28 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { hex } from '../core/isa';
 import { useSimulatorStore } from '../store/useSimulatorStore';
 
 export function InspectorPane() {
-  const { trace, cycleIndex, inspectorOpen, inspectorTab, setInspectorTab } = useSimulatorStore();
+  const {
+    trace,
+    cycleIndex,
+    inspectorOpen,
+    inspectorTab,
+    setInspectorTab,
+    inPort,
+    setInPort,
+    hwIntCycle,
+    triggerHwInt,
+    clearHwInt,
+  } = useSimulatorStore();
+
   const [sigQuery, setSigQuery] = useState('');
   const [memView, setMemView] = useState<'active' | 'vectors' | 'stack'>('active');
+  const [inDraft, setInDraft] = useState(hex(inPort, 2));
+
+  useEffect(() => {
+    setInDraft(hex(inPort, inPort > 0xff ? 8 : 2));
+  }, [inPort]);
 
   const snap = trace.snapshots[cycleIndex];
 
@@ -13,9 +30,7 @@ export function InspectorPane() {
     const mem = new Uint32Array(trace.initialMemory);
     for (let i = 0; i <= cycleIndex && i < trace.snapshots.length; i++) {
       const wr = trace.snapshots[i].memWrite;
-      if (wr) {
-        mem[wr.addr] = wr.value;
-      }
+      if (wr) mem[wr.addr] = wr.value;
     }
     return mem;
   }, [trace, cycleIndex]);
@@ -42,6 +57,15 @@ export function InspectorPane() {
 
   if (!inspectorOpen || !snap) return null;
 
+  const commitInPort = () => {
+    const cleaned = inDraft.trim().replace(/^0x/i, '');
+    if (/^[0-9a-fA-F]{1,8}$/.test(cleaned)) {
+      setInPort(parseInt(cleaned, 16) >>> 0);
+    } else {
+      setInDraft(hex(inPort, inPort > 0xff ? 8 : 2));
+    }
+  };
+
   const filteredSignals = Object.entries(snap.signals).filter(([k]) =>
     k.toLowerCase().includes(sigQuery.trim().toLowerCase())
   );
@@ -52,237 +76,253 @@ export function InspectorPane() {
       style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}
     >
       <div
-        className="flex items-center gap-1 px-2 h-8 border-b shrink-0"
-        style={{ backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
+        className="flex items-center gap-4 px-3 h-10 border-b shrink-0"
+        style={{ borderColor: 'var(--border-subtle)' }}
       >
-        {(['state', 'signals', 'memory'] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setInspectorTab(tab)}
-            className="px-2 h-5.5 rounded-[3px] text-[11.5px] font-medium cursor-pointer"
-            style={{
-              backgroundColor: inspectorTab === tab ? 'var(--bg-panel)' : 'transparent',
-              color: inspectorTab === tab ? 'var(--text-primary)' : 'var(--text-muted)',
-              border: inspectorTab === tab ? '1px solid var(--border-subtle)' : '1px solid transparent',
-            }}
-          >
-            {tab === 'state' ? 'State' : tab === 'signals' ? 'Signals' : 'Memory'}
-          </button>
-        ))}
+        {(['state', 'signals', 'memory'] as const).map((tab) => {
+          const active = inspectorTab === tab;
+          return (
+            <button
+              key={tab}
+              onClick={() => setInspectorTab(tab)}
+              className="h-full text-[12px] font-medium cursor-pointer border-b-2 transition-colors capitalize"
+              style={{
+                borderColor: active ? 'var(--accent-active)' : 'transparent',
+                color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              {tab}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 font-mono text-[11px]">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3.5 text-[11.5px]">
         {inspectorTab === 'state' && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-5">
+            {/* CCR Flags */}
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-sans font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-                  CCR
-                </span>
-                <span className="text-[10px]" style={{ color: 'var(--text-dim)' }}>
-                  {snap.ccrSource}
-                </span>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>CCR</span>
+                <span className="text-[10.5px] font-mono" style={{ color: 'var(--text-dim)' }}>{snap.ccrSource}</span>
               </div>
-              <div className="grid grid-cols-3 border rounded-[3px] overflow-hidden" style={{ borderColor: 'var(--border-strong)' }}>
-                {(['z', 'n', 'c'] as const).map((flag, i) => {
+              <div className="grid grid-cols-3 gap-1.5 font-mono">
+                {(['z', 'n', 'c'] as const).map((flag) => {
                   const val = snap.ccr[flag];
                   return (
                     <div
                       key={flag}
-                      className={`py-1.5 text-center ${i > 0 ? 'border-l' : ''}`}
+                      className="rounded-md py-2 text-center transition-colors"
                       style={{
-                        borderColor: 'var(--border-subtle)',
-                        backgroundColor: val ? 'var(--accent)' : 'var(--bg-input)',
-                        color: val ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                        backgroundColor: val ? 'var(--sig-data-bg)' : 'var(--bg-elevated)',
+                        color: val ? 'var(--sig-data)' : 'var(--text-dim)',
                       }}
                     >
                       <span className="text-[10px] mr-1 opacity-75">{flag.toUpperCase()}</span>
-                      <span className="font-bold">{val}</span>
+                      <span className="font-bold text-[12.5px]">{val}</span>
                     </div>
                   );
                 })}
               </div>
             </div>
 
-            <table className="w-full border-collapse border rounded-[3px]" style={{ borderColor: 'var(--border-subtle)' }}>
-              <tbody>
-                <tr className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <td className="px-2 py-1" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-chrome)' }}>PC</td>
-                  <td className="px-2 py-1 text-right font-semibold" style={{ color: 'var(--text-primary)' }}>0x{hex(snap.pc, 3)}</td>
-                </tr>
-                <tr className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <td className="px-2 py-1" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-chrome)' }}>SP</td>
-                  <td className="px-2 py-1 text-right font-semibold" style={{ color: 'var(--text-primary)' }}>0x{hex(snap.sp, 3)}</td>
-                </tr>
-                <tr>
-                  <td className="px-2 py-1" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-chrome)' }}>OUT</td>
-                  <td
-                    className="px-2 py-1 text-right font-semibold"
-                    style={{
-                      color: snap.outChanged ? 'var(--sig-wb)' : 'var(--text-primary)',
-                      backgroundColor: snap.outChanged ? 'rgba(21, 128, 61, 0.08)' : 'transparent',
-                    }}
-                  >
-                    0x{hex(snap.outPort, 8)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            <div>
-              <div className="text-[10px] font-sans font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text-muted)' }}>
-                Registers
+            {/* PC / SP / OUT */}
+            <div className="flex flex-col gap-1.5 font-mono">
+              <div className="flex items-center justify-between py-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>PC</span>
+                <span className="font-semibold" style={{ color: 'var(--sig-data)' }}>0x{hex(snap.pc, 3)}</span>
               </div>
-              <table className="w-full border-collapse border" style={{ borderColor: 'var(--border-subtle)' }}>
-                <tbody>
-                  {snap.rf.map((val, idx) => {
-                    const changed = snap.rfChanged.includes(idx);
-                    return (
-                      <tr
-                        key={idx}
-                        className="border-b last:border-b-0"
-                        style={{
-                          borderColor: 'var(--border-subtle)',
-                          backgroundColor: changed ? 'rgba(21, 128, 61, 0.1)' : 'var(--bg-input)',
-                        }}
-                      >
-                        <td className="px-2 py-1 font-semibold" style={{ color: changed ? 'var(--sig-wb)' : 'var(--text-muted)' }}>
-                          R{idx}
-                        </td>
-                        <td className="px-2 py-1 text-right" style={{ color: changed ? 'var(--sig-wb)' : 'var(--text-primary)', fontWeight: changed ? 600 : 400 }}>
-                          {hex(val, 8)}
-                        </td>
-                        <td className="px-2 py-1 text-right w-14 truncate" style={{ color: 'var(--text-dim)' }}>
-                          {val | 0}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="flex items-center justify-between py-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>SP</span>
+                <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>0x{hex(snap.sp, 3)}</span>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>OUT</span>
+                <span className="font-semibold" style={{ color: snap.outChanged ? 'var(--sig-wb)' : 'var(--text-primary)' }}>
+                  0x{hex(snap.outPort, 8)}
+                </span>
+              </div>
             </div>
 
-            <div className="border p-2 flex flex-col gap-1 text-[10.5px]" style={{ backgroundColor: 'var(--bg-input)', borderColor: 'var(--border-subtle)' }}>
-              <div className="flex justify-between">
-                <span style={{ color: 'var(--text-dim)' }}>Cycles</span>
-                <span>{trace.stats.totalCycles}</span>
+            {/* Register File */}
+            <div>
+              <div className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-muted)' }}>
+                Registers
               </div>
-              <div className="flex justify-between">
-                <span style={{ color: 'var(--text-dim)' }}>Stalls / Flushes</span>
-                <span>{trace.stats.stallCycles} / {trace.stats.flushCycles}</span>
+              <div className="flex flex-col font-mono">
+                {snap.rf.map((val, idx) => {
+                  const changed = snap.rfChanged.includes(idx);
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between px-2 py-1 rounded-[4px] text-[11px]"
+                      style={{
+                        backgroundColor: changed ? 'var(--sig-wb-bg)' : 'transparent',
+                        color: changed ? 'var(--sig-wb)' : 'var(--text-primary)',
+                      }}
+                    >
+                      <span className="font-semibold opacity-75">R{idx}</span>
+                      <span className={changed ? 'font-bold' : ''}>{hex(val, 8)}</span>
+                      <span className="w-12 text-right opacity-60">{val | 0}</span>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex justify-between">
-                <span style={{ color: 'var(--text-dim)' }}>RAM collisions</span>
-                <span>{trace.stats.memCollisions}</span>
+            </div>
+
+            {/* I/O & Hardware Interrupt */}
+            <div>
+              <div className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-muted)' }}>
+                I/O & Interrupt
               </div>
-              <div className="flex justify-between">
-                <span style={{ color: 'var(--text-dim)' }}>Branch hit / miss</span>
-                <span>{trace.stats.branchHits} / {trace.stats.branchMispredicts}</span>
+              <div className="flex items-center gap-1.5 font-mono">
+                <label className="flex items-center gap-1.5 flex-1">
+                  <span className="text-[10.5px]" style={{ color: 'var(--text-dim)' }}>IN</span>
+                  <input
+                    type="text"
+                    value={inDraft}
+                    onChange={(e) => setInDraft(e.target.value)}
+                    onBlur={commitInPort}
+                    onKeyDown={(e) => e.key === 'Enter' && commitInPort()}
+                    className="w-full h-7 px-2 rounded-md border text-[11px] outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-input)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                </label>
+                <button
+                  onClick={triggerHwInt}
+                  className="h-7 px-2.5 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: hwIntCycle !== null ? 'var(--sig-flush-bg)' : 'var(--bg-elevated)',
+                    color: hwIntCycle !== null ? 'var(--sig-flush)' : 'var(--text-primary)',
+                  }}
+                >
+                  {hwIntCycle !== null ? `INT @C${hwIntCycle}` : 'HWINT'}
+                </button>
+                {hwIntCycle !== null && (
+                  <button
+                    onClick={clearHwInt}
+                    className="h-7 w-7 rounded-md text-xs cursor-pointer"
+                    style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
+                    title="Clear interrupt"
+                  >
+                    ×
+                  </button>
+                )}
               </div>
+            </div>
+
+            {/* Run Summary */}
+            <div className="grid grid-cols-2 gap-2 text-[10.5px] font-mono pt-1 border-t" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+              <div>Cycles: <b style={{ color: 'var(--text-primary)' }}>{trace.stats.totalCycles}</b></div>
+              <div>Stalls: <b style={{ color: 'var(--text-primary)' }}>{trace.stats.stallCycles}</b></div>
+              <div>Flushes: <b style={{ color: 'var(--text-primary)' }}>{trace.stats.flushCycles}</b></div>
+              <div>RAM col: <b style={{ color: 'var(--text-primary)' }}>{trace.stats.memCollisions}</b></div>
             </div>
           </div>
         )}
 
         {inspectorTab === 'signals' && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5 font-mono">
             <input
               type="text"
               value={sigQuery}
               onChange={(e) => setSigQuery(e.target.value)}
               placeholder="Filter signals..."
-              className="w-full h-6.5 px-2 rounded-[3px] border text-[11px] font-mono outline-none"
+              className="w-full h-7 px-2.5 rounded-md border text-[11.5px] outline-none"
               style={{
                 backgroundColor: 'var(--bg-input)',
-                borderColor: 'var(--border-strong)',
+                borderColor: 'var(--border-subtle)',
                 color: 'var(--text-primary)',
               }}
             />
-            <table className="w-full border-collapse border" style={{ borderColor: 'var(--border-subtle)' }}>
-              <tbody>
-                {filteredSignals.map(([name, val]) => {
-                  const isActive =
-                    val === 1 ||
-                    val === true ||
-                    (typeof val === 'string' && val !== 'NONE' && val !== 'RF' && val !== 'IDLE' && !val.startsWith('0x000'));
-                  return (
-                    <tr key={name} className="border-b last:border-b-0" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}>
-                      <td className="px-2 py-0.5 truncate max-w-[130px]" style={{ color: 'var(--text-muted)' }}>
-                        {name}
-                      </td>
-                      <td
-                        className="px-2 py-0.5 text-right whitespace-nowrap"
-                        style={{
-                          color:
-                            name.includes('flush') && val === 1
-                              ? 'var(--sig-flush)'
-                              : name.includes('stall') && val === 1
-                              ? 'var(--sig-stall)'
-                              : isActive
-                              ? 'var(--accent-active)'
-                              : 'var(--text-dim)',
-                          fontWeight: isActive ? 600 : 400,
-                        }}
-                      >
-                        {String(val)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="flex flex-col">
+              {filteredSignals.map(([name, val]) => {
+                const isHigh =
+                  val === 1 ||
+                  val === true ||
+                  (typeof val === 'string' && val !== 'NONE' && val !== 'RF' && val !== 'IDLE' && !val.startsWith('0x000'));
+                return (
+                  <div
+                    key={name}
+                    className="flex items-center justify-between py-1 px-1.5 border-b text-[11px]"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <span className="truncate pr-2" style={{ color: 'var(--text-muted)' }}>{name}</span>
+                    <span
+                      className="font-medium whitespace-nowrap"
+                      style={{
+                        color:
+                          name.includes('flush') && val === 1
+                            ? 'var(--sig-flush)'
+                            : name.includes('stall') && val === 1
+                            ? 'var(--sig-stall)'
+                            : isHigh
+                            ? 'var(--sig-data)'
+                            : 'var(--text-dim)',
+                      }}
+                    >
+                      {String(val)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {inspectorTab === 'memory' && (
-          <div className="flex flex-col gap-2">
-            <div className="flex gap-1">
+          <div className="flex flex-col gap-2.5 font-mono">
+            <div className="flex gap-1 p-0.5 rounded-md" style={{ backgroundColor: 'var(--bg-elevated)' }}>
               {(['active', 'vectors', 'stack'] as const).map((v) => (
                 <button
                   key={v}
                   onClick={() => setMemView(v)}
-                  className="px-2 py-0.5 rounded-[3px] border text-[10.5px] cursor-pointer capitalize"
+                  className="flex-1 py-1 rounded-[4px] text-[10.5px] font-sans font-medium cursor-pointer capitalize"
                   style={{
-                    backgroundColor: memView === v ? 'var(--accent)' : 'var(--bg-input)',
-                    borderColor: memView === v ? 'var(--accent)' : 'var(--border-subtle)',
-                    color: memView === v ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                    backgroundColor: memView === v ? 'var(--bg-panel)' : 'transparent',
+                    color: memView === v ? 'var(--text-primary)' : 'var(--text-muted)',
                   }}
                 >
                   {v}
                 </button>
               ))}
             </div>
-            <table className="w-full border-collapse border" style={{ borderColor: 'var(--border-subtle)' }}>
-              <tbody>
-                {memRows.map((addr) => {
-                  const isPc = snap.pc === addr;
-                  const isSp = (snap.sp & 0xfff) === addr;
-                  const justWrote = snap.memWrite?.addr === addr;
-                  return (
-                    <tr
-                      key={addr}
-                      className="border-b last:border-b-0"
-                      style={{
-                        borderColor: 'var(--border-subtle)',
-                        backgroundColor: justWrote
-                          ? 'rgba(15, 118, 110, 0.14)'
-                          : isPc || isSp
-                          ? 'var(--bg-elevated)'
-                          : 'var(--bg-input)',
-                      }}
-                    >
-                      <td className="px-2 py-0.5" style={{ color: isPc ? 'var(--accent-active)' : isSp ? 'var(--sig-flush)' : 'var(--text-muted)' }}>
-                        0x{hex(addr, 3)}
-                        {isPc && ' PC'}
-                        {isSp && ' SP'}
-                      </td>
-                      <td className="px-2 py-0.5 text-right" style={{ color: memoryAtCycle[addr] !== 0 ? 'var(--text-primary)' : 'var(--text-dim)' }}>
-                        {hex(memoryAtCycle[addr], 8)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="flex flex-col">
+              {memRows.map((addr) => {
+                const isPc = snap.pc === addr;
+                const isSp = (snap.sp & 0xfff) === addr;
+                const justWrote = snap.memWrite?.addr === addr;
+                return (
+                  <div
+                    key={addr}
+                    className="flex items-center justify-between px-2 py-1 rounded-[4px] text-[11px]"
+                    style={{
+                      backgroundColor: justWrote
+                        ? 'var(--sig-mem-bg)'
+                        : isPc
+                        ? 'var(--sig-data-bg)'
+                        : isSp
+                        ? 'var(--bg-elevated)'
+                        : 'transparent',
+                      color: justWrote ? 'var(--sig-mem)' : isPc ? 'var(--sig-data)' : 'var(--text-primary)',
+                    }}
+                  >
+                    <span className="opacity-80">
+                      0x{hex(addr, 3)}
+                      {isPc && ' PC'}
+                      {isSp && ' SP'}
+                    </span>
+                    <span className={memoryAtCycle[addr] === 0 ? 'opacity-40' : 'font-medium'}>
+                      {hex(memoryAtCycle[addr], 8)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

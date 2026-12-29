@@ -59,8 +59,8 @@ function roleColor(role: WaveRowDef['role']): string {
 }
 
 export function WaveformPane() {
-  const { trace, cycleIndex, jumpToCycle, waveformOpen, demoId, theme } = useSimulatorStore();
-  const [cellWidth, setCellWidth] = useState(72);
+  const { trace, cycleIndex, jumpToCycle, waveformOpen, setWaveformOpen, demoId, theme } = useSimulatorStore();
+  const [cellWidth, setCellWidth] = useState(74);
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({
     stages: true,
     core: true,
@@ -81,7 +81,7 @@ export function WaveformPane() {
 
   const snaps = trace.snapshots;
   const totalWidth = Math.max(snaps.length * cellWidth, 400);
-  const rowH = 21;
+  const rowH = 22;
 
   const exportSvg = () => {
     const visibleRows = GROUPS.filter((g) => groupOpen[g.id]).flatMap((g) => g.rows);
@@ -90,9 +90,9 @@ export function WaveformPane() {
     const w = labelW + totalWidth;
     const h = headerH + visibleRows.length * rowH + 8;
     const isDark = theme === 'dark';
-    const bg = isDark ? '#181a1f' : '#ffffff';
-    const fg = isDark ? '#e2e5ea' : '#14181f';
-    const grid = isDark ? '#2e333e' : '#e5e7eb';
+    const bg = isDark ? '#16191f' : '#ffffff';
+    const fg = isDark ? '#e2e8f0' : '#111827';
+    const grid = isDark ? '#2a303c' : '#e5e7eb';
 
     const parts: string[] = [
       `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
@@ -105,14 +105,14 @@ export function WaveformPane() {
     });
     visibleRows.forEach((row, ri) => {
       const y = headerH + ri * rowH;
-      const stroke = row.role === 'err' ? '#dc2626' : row.role === 'warn' ? '#b45309' : row.role === 'bit' ? '#15803d' : '#1d4ed8';
-      parts.push(`<text x="8" y="${y + 14}" fill="${fg}" font-family="monospace" font-size="10">${row.label}</text>`);
+      const stroke = row.role === 'err' ? '#dc2626' : row.role === 'warn' ? '#d97706' : row.role === 'bit' ? '#16a34a' : '#2563eb';
+      parts.push(`<text x="8" y="${y + 15}" fill="${fg}" font-family="monospace" font-size="10">${row.label}</text>`);
       if (row.kind === 'bit') {
         let d = '';
         snaps.forEach((s, i) => {
           const x = labelW + i * cellWidth;
           const v = Number(row.getValue(s));
-          const py = v ? y + 4 : y + 17;
+          const py = v ? y + 4 : y + 18;
           d += i === 0 ? `M${x},${py}` : ` L${x},${py}`;
           d += ` L${x + cellWidth},${py}`;
         });
@@ -122,8 +122,8 @@ export function WaveformPane() {
           const val = String(row.getValue(s));
           if (!val) return;
           const x = labelW + i * cellWidth;
-          parts.push(`<rect x="${x + 1}" y="${y + 2}" width="${cellWidth - 2}" height="${rowH - 4}" fill="none" stroke="${stroke}" stroke-width="1"/>`);
-          parts.push(`<text x="${x + 4}" y="${y + 14}" fill="${fg}" font-family="monospace" font-size="9">${val.slice(0, 9)}</text>`);
+          parts.push(`<rect x="${x + 1}" y="${y + 2}" width="${cellWidth - 2}" height="${rowH - 4}" rx="3" fill="none" stroke="${stroke}" stroke-width="1"/>`);
+          parts.push(`<text x="${x + 5}" y="${y + 14}" fill="${fg}" font-family="monospace" font-size="9">${val.slice(0, 9)}</text>`);
         });
       }
     });
@@ -133,15 +133,15 @@ export function WaveformPane() {
 
   return (
     <section
-      className="flex flex-col border-t shrink-0 h-48 overflow-hidden select-none"
+      className="flex flex-col border-t shrink-0 h-56 overflow-hidden select-none"
       style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}
     >
       <div
-        className="flex items-center justify-between px-3 h-7.5 border-b shrink-0 text-[11px]"
+        className="flex items-center justify-between px-3 h-9 border-b shrink-0 text-[11.5px]"
         style={{ backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
       >
-        <div className="flex items-center gap-2.5">
-          <span className="font-semibold uppercase tracking-wide text-[10.5px]" style={{ color: 'var(--text-primary)' }}>
+        <div className="flex items-center gap-3">
+          <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
             Waveform
           </span>
           <div className="flex items-center gap-1">
@@ -149,10 +149,9 @@ export function WaveformPane() {
               <button
                 key={g.id}
                 onClick={() => setGroupOpen((prev) => ({ ...prev, [g.id]: !prev[g.id] }))}
-                className="px-2 py-0.5 rounded-[3px] text-[10.5px] border cursor-pointer"
+                className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer"
                 style={{
-                  backgroundColor: groupOpen[g.id] ? 'var(--bg-panel)' : 'transparent',
-                  borderColor: groupOpen[g.id] ? 'var(--border-strong)' : 'var(--border-subtle)',
+                  backgroundColor: groupOpen[g.id] ? 'var(--bg-elevated)' : 'transparent',
                   color: groupOpen[g.id] ? 'var(--text-primary)' : 'var(--text-dim)',
                 }}
               >
@@ -162,41 +161,49 @@ export function WaveformPane() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 font-mono">
+        <div className="flex items-center gap-1.5 font-mono text-[11px]">
           <button
             onClick={() => setCellWidth((w) => Math.max(28, w - 12))}
-            className="h-5.5 w-5.5 rounded-[3px] border text-[11px] cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            className="h-6 w-6 rounded-md cursor-pointer"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
           >
             −
           </button>
           <button
             onClick={() => setCellWidth((w) => Math.min(120, w + 12))}
-            className="h-5.5 w-5.5 rounded-[3px] border text-[11px] cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            className="h-6 w-6 rounded-md cursor-pointer"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
           >
             +
           </button>
           <button
             onClick={() => downloadTextFile(`${demoId}.vcd`, generateVcd(trace, demoId))}
-            className="h-5.5 px-2 rounded-[3px] border text-[10.5px] cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            className="h-6 px-2.5 rounded-md cursor-pointer"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
           >
             VCD
           </button>
           <button
             onClick={exportSvg}
-            className="h-5.5 px-2 rounded-[3px] border text-[10.5px] cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            className="h-6 px-2.5 rounded-md cursor-pointer"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
           >
             SVG
+          </button>
+          <button
+            onClick={() => setWaveformOpen(false)}
+            className="h-6 w-6 rounded-md cursor-pointer ml-1"
+            style={{ color: 'var(--text-muted)' }}
+            title="Close waveform"
+          >
+            ×
           </button>
         </div>
       </div>
 
       <div className="flex flex-1 min-h-0 overflow-hidden font-mono text-[10.5px]">
         <div
-          className="w-24 shrink-0 border-r pt-[21px] overflow-hidden"
+          className="w-24 shrink-0 border-r pt-[22px] overflow-hidden"
           style={{ backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
         >
           <div className="overflow-y-auto h-full">
@@ -204,7 +211,7 @@ export function WaveformPane() {
               g.rows.map((row) => (
                 <div
                   key={row.id}
-                  className="flex items-center px-2 border-b truncate"
+                  className="flex items-center px-2.5 border-b truncate"
                   style={{ height: rowH, borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
                 >
                   {row.label}
@@ -218,18 +225,18 @@ export function WaveformPane() {
           <div style={{ width: totalWidth, position: 'relative' }}>
             <div
               className="sticky top-0 z-10 flex border-b"
-              style={{ height: 21, backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
+              style={{ height: 22, backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
             >
               {snaps.map((s) => (
                 <div
                   key={s.cycle}
                   onClick={() => jumpToCycle(s.cycle)}
-                  className="shrink-0 flex items-center px-1 border-r cursor-pointer text-[10px]"
+                  className="shrink-0 flex items-center px-1.5 border-r cursor-pointer text-[10px]"
                   style={{
                     width: cellWidth,
                     borderColor: 'var(--border-subtle)',
-                    backgroundColor: s.cycle === cycleIndex ? 'var(--bg-elevated)' : 'transparent',
-                    color: s.cycle === cycleIndex ? 'var(--accent-active)' : 'var(--text-dim)',
+                    backgroundColor: s.cycle === cycleIndex ? 'var(--sig-data-bg)' : 'transparent',
+                    color: s.cycle === cycleIndex ? 'var(--sig-data)' : 'var(--text-dim)',
                     fontWeight: s.cycle === cycleIndex ? 700 : 400,
                   }}
                 >
@@ -239,12 +246,11 @@ export function WaveformPane() {
             </div>
 
             <div
-              className="pointer-events-none absolute top-[21px] bottom-0 z-20"
+              className="pointer-events-none absolute top-[22px] bottom-0 z-20"
               style={{
                 left: cycleIndex * cellWidth,
                 width: cellWidth,
-                borderLeft: '1.5px solid var(--accent-active)',
-                borderRight: '1px solid var(--border-strong)',
+                borderLeft: '1.5px solid var(--sig-data)',
                 backgroundColor: 'rgba(37, 99, 235, 0.06)',
               }}
             />
@@ -271,13 +277,13 @@ export function WaveformPane() {
                           .map((s, i) => {
                             const x = i * cellWidth;
                             const v = Number(row.getValue(s));
-                            const y = v ? 4 : 17;
+                            const y = v ? 4 : 18;
                             return `${i === 0 ? 'M' : 'L'}${x},${y} L${x + cellWidth},${y}`;
                           })
                           .join(' ')}
                         fill="none"
                         stroke={roleColor(row.role)}
-                        strokeWidth={1.5}
+                        strokeWidth={1.6}
                         style={{ cursor: 'pointer' }}
                       />
                     </svg>
@@ -293,10 +299,9 @@ export function WaveformPane() {
                         >
                           {val && (
                             <span
-                              className="w-full h-[15px] px-1 flex items-center text-[9.5px] truncate border"
+                              className="w-full h-[16px] px-1.5 rounded-[3px] flex items-center text-[9.5px] truncate"
                               style={{
-                                backgroundColor: 'var(--bg-panel)',
-                                borderColor: 'var(--border-strong)',
+                                backgroundColor: 'var(--bg-elevated)',
                                 color: 'var(--text-primary)',
                               }}
                             >
