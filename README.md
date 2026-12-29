@@ -18,4 +18,4 @@ npm test
 npm run build
 ```
 
-Hardware VHDL repository: [6-stage-pipelined-VonNeumann-processor](https://github.com/hashemelhelo2827/6-stage-pipelined-VonNeumann-processor)
+Hardware VHDL repository: [6-stage-pipelined-VonNeumann-processor](https://github.com/Muhmd95/6-stage-pipelined-VonNeumann-processor)
