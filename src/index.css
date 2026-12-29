@@ -375,6 +375,16 @@ html.dark .schema-host svg {
   background: rgba(37, 99, 235, 0.13) !important;
 }
 
+.menu-item:hover {
+  background-color: var(--bg-elevated);
+}
+
+.footer-link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;

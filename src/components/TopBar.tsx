@@ -4,6 +4,22 @@ import { formatHex, formatMif } from '../core/assembler';
 import { generateVcd } from '../core/vcd';
 import { useSimulatorStore } from '../store/useSimulatorStore';
 import { downloadTextFile } from '../utils/download';
+import { PROJECT_REPOS, TEAM_MEMBERS } from '../config/links';
+
+function GitHubIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+    </svg>
+  );
+}
 
 export function TopBar() {
   const {
@@ -34,16 +50,32 @@ export function TopBar() {
   } = useSimulatorStore();
 
   const [exportOpen, setExportOpen] = useState(false);
+  const [linksOpen, setLinksOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
+  const linksRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
-      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (exportRef.current && !exportRef.current.contains(target)) {
         setExportOpen(false);
+      }
+      if (linksRef.current && !linksRef.current.contains(target)) {
+        setLinksOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setExportOpen(false);
+        setLinksOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   const maxCycle = Math.max(0, trace.snapshots.length - 1);
@@ -244,9 +276,15 @@ export function TopBar() {
 
         <div className="relative" ref={exportRef}>
           <button
-            onClick={() => setExportOpen((v) => !v)}
-            className="h-7 px-2 rounded-md text-[11.5px] font-medium cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
+            onClick={() => {
+              setExportOpen((v) => !v);
+              setLinksOpen(false);
+            }}
+            className="h-7 px-2 rounded-md text-[11.5px] font-medium cursor-pointer whitespace-nowrap"
+            style={{
+              backgroundColor: exportOpen ? 'var(--bg-elevated)' : 'transparent',
+              color: exportOpen ? 'var(--text-primary)' : 'var(--text-muted)',
+            }}
           >
             Export ▾
           </button>
@@ -259,12 +297,95 @@ export function TopBar() {
                 <button
                   key={ext}
                   onClick={() => handleExport(ext)}
-                  className="w-full text-left px-3 py-1.5 text-[12px] cursor-pointer flex justify-between hover:opacity-75"
+                  className="menu-item w-full text-left px-3 py-1.5 text-[12px] cursor-pointer flex justify-between transition-colors"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   <span>{ext === 'vcd' ? 'Waveform' : ext === 'hex' ? 'HEX Image' : 'Quartus MIF'}</span>
                   <span className="font-mono text-[11px]" style={{ color: 'var(--text-dim)' }}>.{ext}</span>
                 </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="relative" ref={linksRef}>
+          <button
+            onClick={() => {
+              setLinksOpen((v) => !v);
+              setExportOpen(false);
+            }}
+            aria-expanded={linksOpen}
+            title="Repositories and Team GitHub links"
+            className="inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[11.5px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+            style={{
+              backgroundColor: linksOpen ? 'var(--bg-elevated)' : 'transparent',
+              color: linksOpen ? 'var(--text-primary)' : 'var(--text-muted)',
+            }}
+          >
+            <GitHubIcon />
+            <span>GitHub</span>
+          </button>
+          {linksOpen && (
+            <div
+              className="absolute right-0 mt-1.5 w-72 rounded-md border shadow-md py-1.5 z-50"
+              style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-strong)' }}
+            >
+              <div
+                className="px-3 pt-1 pb-1 text-[10.5px] font-medium uppercase tracking-wider"
+                style={{ color: 'var(--text-dim)' }}
+              >
+                Repositories
+              </div>
+              {PROJECT_REPOS.map((repo) => (
+                <a
+                  key={repo.url}
+                  href={repo.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setLinksOpen(false)}
+                  className="menu-item flex items-start justify-between gap-2 px-3 py-1.5 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-medium leading-tight" style={{ color: 'var(--text-primary)' }}>
+                      {repo.label}
+                    </div>
+                    <div className="text-[10.5px] font-mono truncate mt-0.5" style={{ color: 'var(--text-dim)' }}>
+                      {repo.path}
+                    </div>
+                  </div>
+                  <span className="text-[11px] shrink-0" style={{ color: 'var(--text-dim)' }}>↗</span>
+                </a>
+              ))}
+
+              <div className="my-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }} />
+
+              <div
+                className="px-3 pt-0.5 pb-1 text-[10.5px] font-medium uppercase tracking-wider"
+                style={{ color: 'var(--text-dim)' }}
+              >
+                Team · Cairo Univ. CMPS 301
+              </div>
+              {TEAM_MEMBERS.map((member) => (
+                <a
+                  key={member.url}
+                  href={member.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setLinksOpen(false)}
+                  className="menu-item flex items-center justify-between gap-2 px-3 py-1.5 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-medium leading-tight" style={{ color: 'var(--text-primary)' }}>
+                      {member.name}
+                    </div>
+                    <div className="text-[10.5px] leading-tight mt-0.5" style={{ color: 'var(--text-dim)' }}>
+                      {member.role}
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono shrink-0" style={{ color: 'var(--text-muted)' }}>
+                    @{member.handle} ↗
+                  </span>
+                </a>
               ))}
             </div>
           )}

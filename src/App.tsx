@@ -4,6 +4,7 @@ import { EditorPane } from './components/EditorPane';
 import { ProcessorSchematic } from './components/ProcessorSchematic';
 import { InspectorPane } from './components/InspectorPane';
 import { WaveformPane } from './components/WaveformPane';
+import { FooterBar } from './components/FooterBar';
 import { useSimulatorStore } from './store/useSimulatorStore';
 
 export function App() {
@@ -65,6 +66,7 @@ export function App() {
           </div>
         )}
       </main>
+      <FooterBar />
     </div>
   );
 }
