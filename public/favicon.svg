@@ -1,10 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#0B0F14"/>
-  <rect x="1.5" y="1.5" width="29" height="29" rx="4.5" fill="none" stroke="#232D3B" stroke-width="1.5"/>
-  <rect x="5" y="8" width="3" height="16" rx="1" fill="#38BDF8"/>
-  <rect x="9" y="8" width="3" height="16" rx="1" fill="#A78BFA"/>
-  <rect x="13" y="8" width="3" height="16" rx="1" fill="#F59E0B"/>
-  <rect x="17" y="8" width="3" height="16" rx="1" fill="#FB7185"/>
-  <rect x="21" y="8" width="3" height="16" rx="1" fill="#2DD4BF"/>
-  <rect x="25" y="8" width="2.5" height="16" rx="1" fill="#4ADE80"/>
+  <rect width="32" height="32" rx="4" fill="#1d3c52"/>
+  <rect x="6" y="8" width="4" height="16" fill="#e9ecf0"/>
+  <rect x="12" y="11" width="8" height="10" fill="none" stroke="#e9ecf0" stroke-width="1.8"/>
+  <rect x="22" y="8" width="4" height="16" fill="#e9ecf0"/>
+  <line x1="10" y1="16" x2="12" y2="16" stroke="#e9ecf0" stroke-width="1.8"/>
+  <line x1="20" y1="16" x2="22" y2="16" stroke="#e9ecf0" stroke-width="1.8"/>
 </svg>

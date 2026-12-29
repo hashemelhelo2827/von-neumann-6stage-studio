@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Editor, { Monaco } from '@monaco-editor/react';
 import type * as monacoEditor from 'monaco-editor';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { ISA_BY_MNEMONIC, ISA_SPECS, decodeWord1, hex } from '../core/isa';
 import { useSimulatorStore } from '../store/useSimulatorStore';
 
@@ -31,44 +30,45 @@ function registerF26Language(monaco: Monaco) {
     },
   });
 
-  monaco.editor.defineTheme('oscilloscope-dark', {
-    base: 'vs-dark',
-    inherit: true,
-    rules: [
-      { token: 'keyword', foreground: '38BDF8', fontStyle: 'bold' },
-      { token: 'register', foreground: 'F59E0B' },
-      { token: 'number', foreground: '2DD4BF' },
-      { token: 'label', foreground: 'A78BFA', fontStyle: 'bold' },
-      { token: 'directive', foreground: 'FB7185', fontStyle: 'bold' },
-      { token: 'comment', foreground: '5C6878', fontStyle: 'italic' },
-    ],
-    colors: {
-      'editor.background': '#0E131A',
-      'editor.foreground': '#E6EDF3',
-      'editorLineNumber.foreground': '#4B5768',
-      'editorLineNumber.activeForeground': '#8B98A8',
-      'editor.lineHighlightBackground': '#1A222E88',
-      'editorCursor.foreground': '#38BDF8',
-      'editor.selectionBackground': '#264F78AA',
-    },
-  });
-
-  monaco.editor.defineTheme('blueprint-light', {
+  monaco.editor.defineTheme('workbench-light', {
     base: 'vs',
     inherit: true,
     rules: [
-      { token: 'keyword', foreground: '0284C7', fontStyle: 'bold' },
-      { token: 'register', foreground: 'B45309' },
+      { token: 'keyword', foreground: '1D3C52', fontStyle: 'bold' },
+      { token: 'register', foreground: '9A3412' },
       { token: 'number', foreground: '0F766E' },
-      { token: 'label', foreground: '7C3AED', fontStyle: 'bold' },
-      { token: 'directive', foreground: 'BE123C', fontStyle: 'bold' },
-      { token: 'comment', foreground: '64748B', fontStyle: 'italic' },
+      { token: 'label', foreground: '1E40AF', fontStyle: 'bold' },
+      { token: 'directive', foreground: '4B5563', fontStyle: 'bold' },
+      { token: 'comment', foreground: '6B7280', fontStyle: 'italic' },
     ],
     colors: {
-      'editor.background': '#F8FAFC',
-      'editor.foreground': '#0F172A',
-      'editorLineNumber.foreground': '#94A3B8',
-      'editor.lineHighlightBackground': '#E2E8F088',
+      'editor.background': '#FFFFFF',
+      'editor.foreground': '#14181F',
+      'editorLineNumber.foreground': '#9CA3AF',
+      'editorLineNumber.activeForeground': '#14181F',
+      'editor.lineHighlightBackground': '#F3F4F6',
+      'editorCursor.foreground': '#1D3C52',
+    },
+  });
+
+  monaco.editor.defineTheme('workbench-dark', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'keyword', foreground: '93C5FD', fontStyle: 'bold' },
+      { token: 'register', foreground: 'E2B97F' },
+      { token: 'number', foreground: '7DD3C8' },
+      { token: 'label', foreground: 'CBD5E1', fontStyle: 'bold' },
+      { token: 'directive', foreground: '9CA3AF', fontStyle: 'bold' },
+      { token: 'comment', foreground: '6F7785', fontStyle: 'italic' },
+    ],
+    colors: {
+      'editor.background': '#14161B',
+      'editor.foreground': '#E2E5EA',
+      'editorLineNumber.foreground': '#555C69',
+      'editorLineNumber.activeForeground': '#E2E5EA',
+      'editor.lineHighlightBackground': '#1E2127',
+      'editorCursor.foreground': '#93C5FD',
     },
   });
 
@@ -110,7 +110,7 @@ function registerF26Language(monaco: Monaco) {
           label: `R${r}`,
           kind: monaco.languages.CompletionItemKind.Variable,
           insertText: `R${r}`,
-          detail: `32-bit GP Register R${r}`,
+          detail: `32-bit register R${r}`,
           range,
         });
       }
@@ -126,7 +126,7 @@ function registerF26Language(monaco: Monaco) {
             label: name,
             kind: monaco.languages.CompletionItemKind.Reference,
             insertText: name,
-            detail: 'Program label',
+            detail: 'Label',
             range,
           });
         }
@@ -213,7 +213,7 @@ export function EditorPane() {
         options: {
           isWholeLine: true,
           linesDecorationsClassName: cls,
-          hoverMessage: { value: `Active in **${label}**` },
+          hoverMessage: { value: `Stage: **${label}**` },
         },
       });
     }
@@ -227,32 +227,34 @@ export function EditorPane() {
       style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}
     >
       <div
-        className="flex items-center justify-between px-2 h-9 border-b shrink-0"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        className="flex items-center justify-between px-2 h-8 border-b shrink-0"
+        style={{ backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
       >
         <div className="flex items-center gap-1">
           <button
             onClick={() => setEditorTab('asm')}
-            className="px-2.5 h-6 rounded text-xs font-medium cursor-pointer transition-colors"
+            className="px-2 h-5.5 rounded-[3px] text-[11.5px] font-medium cursor-pointer"
             style={{
-              backgroundColor: editorTab === 'asm' ? 'var(--bg-elevated)' : 'transparent',
+              backgroundColor: editorTab === 'asm' ? 'var(--bg-panel)' : 'transparent',
               color: editorTab === 'asm' ? 'var(--text-primary)' : 'var(--text-muted)',
+              border: editorTab === 'asm' ? '1px solid var(--border-subtle)' : '1px solid transparent',
             }}
           >
             Assembly
           </button>
           <button
             onClick={() => setEditorTab('listing')}
-            className="px-2.5 h-6 rounded text-xs font-medium cursor-pointer transition-colors"
+            className="px-2 h-5.5 rounded-[3px] text-[11.5px] font-medium cursor-pointer"
             style={{
-              backgroundColor: editorTab === 'listing' ? 'var(--bg-elevated)' : 'transparent',
+              backgroundColor: editorTab === 'listing' ? 'var(--bg-panel)' : 'transparent',
               color: editorTab === 'listing' ? 'var(--text-primary)' : 'var(--text-muted)',
+              border: editorTab === 'listing' ? '1px solid var(--border-subtle)' : '1px solid transparent',
             }}
           >
-            Machine Code
+            Listing
           </button>
         </div>
-        <span className="text-[11px] font-mono" style={{ color: assembled.ok ? 'var(--stage-wb)' : 'var(--sig-flush)' }}>
+        <span className="text-[10.5px] font-mono" style={{ color: assembled.ok ? 'var(--text-dim)' : 'var(--sig-flush)' }}>
           {assembled.ok ? `${assembled.listing.length}W` : `${assembled.diagnostics.length} err`}
         </span>
       </div>
@@ -262,7 +264,7 @@ export function EditorPane() {
           <Editor
             language={LANG_ID}
             value={source}
-            theme={theme === 'dark' ? 'oscilloscope-dark' : 'blueprint-light'}
+            theme={theme === 'dark' ? 'workbench-dark' : 'workbench-light'}
             beforeMount={registerF26Language}
             onMount={(editor, monaco) => {
               editorRef.current = editor;
@@ -272,8 +274,8 @@ export function EditorPane() {
             options={{
               minimap: { enabled: false },
               fontFamily: '"JetBrains Mono", ui-monospace, monospace',
-              fontSize: 12.5,
-              lineHeight: 20,
+              fontSize: 12,
+              lineHeight: 19,
               lineNumbersMinChars: 3,
               glyphMargin: false,
               folding: false,
@@ -283,18 +285,18 @@ export function EditorPane() {
               suggestOnTriggerCharacters: true,
               tabSize: 2,
               automaticLayout: true,
-              padding: { top: 8, bottom: 8 },
+              padding: { top: 6, bottom: 6 },
             }}
           />
         ) : (
           <div className="h-full overflow-auto font-mono text-[11px]" style={{ backgroundColor: 'var(--bg-input)' }}>
             <table className="w-full border-collapse">
-              <thead className="sticky top-0" style={{ backgroundColor: 'var(--bg-elevated)' }}>
+              <thead className="sticky top-0" style={{ backgroundColor: 'var(--bg-chrome)' }}>
                 <tr className="text-left border-b" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
-                  <th className="py-1.5 px-2 font-medium">Addr</th>
-                  <th className="py-1.5 px-2 font-medium">Word</th>
-                  <th className="py-1.5 px-2 font-medium">OP / Regs</th>
-                  <th className="py-1.5 px-2 font-medium">Source</th>
+                  <th className="py-1 px-2 font-medium">Addr</th>
+                  <th className="py-1 px-2 font-medium">Hex</th>
+                  <th className="py-1 px-2 font-medium">OP</th>
+                  <th className="py-1 px-2 font-medium">Source</th>
                 </tr>
               </thead>
               <tbody>
@@ -307,22 +309,19 @@ export function EditorPane() {
                       className="border-b"
                       style={{
                         borderColor: 'var(--border-subtle)',
-                        backgroundColor: isPc ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
-                        color: entry.isPayload ? 'var(--text-muted)' : 'var(--text-primary)',
+                        backgroundColor: isPc ? 'var(--bg-elevated)' : 'transparent',
+                        fontWeight: isPc ? 600 : 400,
+                        color: entry.isPayload ? 'var(--text-dim)' : 'var(--text-primary)',
                       }}
                     >
-                      <td className="py-1 px-2 whitespace-nowrap" style={{ color: isPc ? 'var(--stage-if)' : 'var(--text-muted)' }}>
+                      <td className="py-1 px-2 whitespace-nowrap" style={{ color: isPc ? 'var(--accent-active)' : 'var(--text-muted)' }}>
                         {hex(entry.addr, 3)}
                       </td>
-                      <td className="py-1 px-2 whitespace-nowrap" style={{ color: 'var(--stage-mem)' }}>
-                        {hex(entry.word, 8)}
-                      </td>
+                      <td className="py-1 px-2 whitespace-nowrap">{hex(entry.word, 8)}</td>
                       <td className="py-1 px-2 whitespace-nowrap text-[10px]" style={{ color: 'var(--text-dim)' }}>
-                        {entry.isPayload || entry.addr <= 3
-                          ? 'payload'
-                          : `${d.opcode.toString(2).padStart(6, '0')} ${d.ra}/${d.rb}/${d.rdst}`}
+                        {entry.isPayload || entry.addr <= 3 ? 'data' : d.opcode.toString(2).padStart(6, '0')}
                       </td>
-                      <td className="py-1 px-2 truncate max-w-[140px]">{entry.desc}</td>
+                      <td className="py-1 px-2 truncate max-w-[130px]">{entry.desc}</td>
                     </tr>
                   );
                 })}
@@ -333,22 +332,18 @@ export function EditorPane() {
       </div>
 
       <div
-        className="border-t px-2.5 py-1.5 max-h-24 overflow-y-auto shrink-0 text-[11px] font-mono"
-        style={{ backgroundColor: 'var(--bg-input)', borderColor: 'var(--border-subtle)' }}
+        className="border-t px-2.5 py-1 max-h-20 overflow-y-auto shrink-0 text-[10.5px] font-mono"
+        style={{ backgroundColor: 'var(--bg-chrome)', borderColor: 'var(--border-subtle)' }}
       >
         {assembled.ok ? (
-          <div className="flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--stage-wb)' }} />
-            <span className="truncate">
-              Assembled {assembled.listing.length} words · {Object.keys(assembled.labels).length} labels · Ctrl+Space autocomplete
-            </span>
-          </div>
+          <span style={{ color: 'var(--text-dim)' }}>
+            OK · {assembled.listing.length} words · {Object.keys(assembled.labels).length} labels · Ctrl+Space
+          </span>
         ) : (
-          <div className="flex flex-col gap-1">
-            {assembled.diagnostics.slice(0, 5).map((diag, i) => (
-              <div key={i} className="flex items-start gap-1.5" style={{ color: 'var(--sig-flush)' }}>
-                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>{diag.message}</span>
+          <div className="flex flex-col gap-0.5">
+            {assembled.diagnostics.slice(0, 4).map((diag, i) => (
+              <div key={i} style={{ color: 'var(--sig-flush)' }}>
+                {diag.message}
               </div>
             ))}
           </div>

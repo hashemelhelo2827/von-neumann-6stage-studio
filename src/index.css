@@ -1,53 +1,51 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #0b0f14;
-  --bg-panel: #121821;
-  --bg-elevated: #1a222e;
-  --bg-input: #0e131a;
-  --border-subtle: #232d3b;
-  --border-strong: #324054;
-  --text-primary: #e6edf3;
-  --text-muted: #8b98a8;
-  --text-dim: #5c6878;
-  --grid-dot: #1a2330;
-  --wire-idle: #2d3a4b;
+  color-scheme: light;
+  --bg-canvas: #ffffff;
+  --bg-chrome: #f3f4f6;
+  --bg-panel: #ffffff;
+  --bg-elevated: #e9ecf0;
+  --bg-input: #f8f9fb;
+  --border-subtle: #d5dae2;
+  --border-strong: #b4bcc8;
+  --text-primary: #14181f;
+  --text-muted: #4b5563;
+  --text-dim: #737d8c;
+  --accent: #1d3c52;
+  --accent-contrast: #ffffff;
+  --accent-active: #2563eb;
 
-  --stage-if: #38bdf8;
-  --stage-id: #a78bfa;
-  --stage-ex1: #f59e0b;
-  --stage-ex2: #fb7185;
-  --stage-mem: #2dd4bf;
-  --stage-wb: #4ade80;
-
-  --sig-fwd: #fbbf24;
-  --sig-stall: #f97316;
-  --sig-flush: #ef4444;
+  --sig-data: #2563eb;
+  --sig-fwd: #c25e00;
+  --sig-stall: #b45309;
+  --sig-flush: #dc2626;
+  --sig-mem: #0f766e;
+  --sig-wb: #15803d;
 }
 
-html.light {
-  --bg-canvas: #f1f5f9;
-  --bg-panel: #ffffff;
-  --bg-elevated: #e8eef5;
-  --bg-input: #f8fafc;
-  --border-subtle: #cbd5e1;
-  --border-strong: #94a3b8;
-  --text-primary: #0f172a;
-  --text-muted: #475569;
-  --text-dim: #64748b;
-  --grid-dot: #cbd5e1;
-  --wire-idle: #94a3b8;
+html.dark {
+  color-scheme: dark;
+  --bg-canvas: #181a1f;
+  --bg-chrome: #1e2127;
+  --bg-panel: #1b1e24;
+  --bg-elevated: #262a33;
+  --bg-input: #14161b;
+  --border-subtle: #2e333e;
+  --border-strong: #414857;
+  --text-primary: #e2e5ea;
+  --text-muted: #9aa2b0;
+  --text-dim: #6f7785;
+  --accent: #cbd5e1;
+  --accent-contrast: #14161b;
+  --accent-active: #60a5fa;
 
-  --stage-if: #0284c7;
-  --stage-id: #7c3aed;
-  --stage-ex1: #d97706;
-  --stage-ex2: #e11d48;
-  --stage-mem: #0d9488;
-  --stage-wb: #16a34a;
-
-  --sig-fwd: #b45309;
-  --sig-stall: #c2410c;
-  --sig-flush: #dc2626;
+  --sig-data: #60a5fa;
+  --sig-fwd: #f59e0b;
+  --sig-stall: #d97706;
+  --sig-flush: #f87171;
+  --sig-mem: #2dd4bf;
+  --sig-wb: #4ade80;
 }
 
 * {
@@ -75,59 +73,150 @@ pre {
   font-variant-numeric: tabular-nums;
 }
 
-.canvas-grid {
-  background-color: var(--bg-canvas);
-  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
-  background-size: 20px 20px;
+/* Draw.io real schematic host styling */
+.schema-host svg {
+  display: block;
+  width: 4721px;
+  height: 2269px;
+  overflow: visible;
+  color-scheme: light !important;
 }
 
-@keyframes bus-flow {
+html.dark .schema-host svg {
+  color-scheme: dark !important;
+}
+
+.schema-host g[data-cell-id] {
+  transition: opacity 120ms ease;
+}
+
+.schema-host g[data-cell-id].is-clickable {
+  cursor: pointer;
+}
+
+.schema-host g[data-cell-id].is-clickable:hover > g > rect,
+.schema-host g[data-cell-id].is-clickable:hover > g > ellipse {
+  stroke: var(--accent-active) !important;
+  stroke-width: 3px !important;
+}
+
+@keyframes wire-march {
   from {
-    stroke-dashoffset: 24;
+    stroke-dashoffset: 44;
   }
   to {
     stroke-dashoffset: 0;
   }
 }
 
-.wire-pulse {
-  stroke-dasharray: 6 6;
-  animation: bus-flow 0.65s linear infinite;
+.schema-host g[data-cell-id].wire-data path {
+  stroke: var(--sig-data) !important;
+  stroke-width: 4px !important;
+  stroke-dasharray: 14 8 !important;
+  animation: wire-march 0.9s linear infinite;
 }
 
-.wire-pulse-fast {
-  stroke-dasharray: 5 5;
-  animation: bus-flow 0.42s linear infinite;
+.schema-host g[data-cell-id].wire-fwd path {
+  stroke: var(--sig-fwd) !important;
+  stroke-width: 4.5px !important;
+  stroke-dasharray: 14 8 !important;
+  animation: wire-march 0.65s linear infinite;
 }
 
-.wire-pulse-rev {
-  stroke-dasharray: 6 6;
-  animation: bus-flow 0.65s linear infinite reverse;
+.schema-host g[data-cell-id].wire-mem path {
+  stroke: var(--sig-mem) !important;
+  stroke-width: 4.2px !important;
+  stroke-dasharray: 14 8 !important;
+  animation: wire-march 0.7s linear infinite;
 }
 
-.stage-gutter-if {
-  background: rgba(56, 189, 248, 0.25);
-  border-left: 3px solid var(--stage-if);
+.schema-host g[data-cell-id].wire-wb path {
+  stroke: var(--sig-wb) !important;
+  stroke-width: 4px !important;
+  stroke-dasharray: 14 8 !important;
+  animation: wire-march 0.8s linear infinite;
 }
-.stage-gutter-id {
-  background: rgba(167, 139, 250, 0.25);
-  border-left: 3px solid var(--stage-id);
+
+.schema-host g[data-cell-id].wire-flush path {
+  stroke: var(--sig-flush) !important;
+  stroke-width: 4.5px !important;
+  stroke-dasharray: 12 7 !important;
+  animation: wire-march 0.5s linear infinite;
 }
-.stage-gutter-ex1 {
-  background: rgba(245, 158, 11, 0.25);
-  border-left: 3px solid var(--stage-ex1);
+
+.schema-host g[data-cell-id].wire-stall path {
+  stroke: var(--sig-stall) !important;
+  stroke-width: 4px !important;
+  stroke-dasharray: 10 8 !important;
 }
-.stage-gutter-ex2 {
-  background: rgba(251, 113, 133, 0.25);
-  border-left: 3px solid var(--stage-ex2);
+
+.schema-host g[data-cell-id].node-active > g > rect,
+.schema-host g[data-cell-id].node-active > g > ellipse {
+  stroke: var(--sig-data) !important;
+  stroke-width: 4.5px !important;
 }
-.stage-gutter-mem {
-  background: rgba(45, 212, 191, 0.25);
-  border-left: 3px solid var(--stage-mem);
+
+.schema-host g[data-cell-id].node-mem > g > rect {
+  stroke: var(--sig-mem) !important;
+  stroke-width: 5px !important;
 }
+
+.schema-host g[data-cell-id].node-wb > g > rect {
+  stroke: var(--sig-wb) !important;
+  stroke-width: 4.5px !important;
+}
+
+.schema-host g[data-cell-id].node-fwd > g > rect {
+  stroke: var(--sig-fwd) !important;
+  stroke-width: 4.5px !important;
+}
+
+.schema-host g[data-cell-id].node-stall > g > rect {
+  stroke: var(--sig-stall) !important;
+  stroke-width: 5px !important;
+}
+
+.schema-host g[data-cell-id].node-flush > g > rect {
+  stroke: var(--sig-flush) !important;
+  stroke-width: 5px !important;
+}
+
+.schema-host g[data-cell-id].node-fsm > g > ellipse,
+.schema-host g[data-cell-id].node-fsm > g > rect {
+  stroke: var(--accent-active) !important;
+  stroke-width: 6px !important;
+}
+
+.schema-host g[data-cell-id].node-selected > g > rect,
+.schema-host g[data-cell-id].node-selected > g > ellipse {
+  stroke: #111827 !important;
+  stroke-width: 6px !important;
+}
+
+html.dark .schema-host g[data-cell-id].node-selected > g > rect,
+html.dark .schema-host g[data-cell-id].node-selected > g > ellipse {
+  stroke: #f8fafc !important;
+}
+
+/* Subtle Monaco gutter markers */
+.stage-gutter-if,
+.stage-gutter-id,
+.stage-gutter-ex1,
+.stage-gutter-ex2,
+.stage-gutter-mem,
 .stage-gutter-wb {
-  background: rgba(74, 222, 128, 0.25);
-  border-left: 3px solid var(--stage-wb);
+  border-left: 3px solid var(--accent);
+  background: rgba(29, 60, 82, 0.08);
+}
+
+html.dark .stage-gutter-if,
+html.dark .stage-gutter-id,
+html.dark .stage-gutter-ex1,
+html.dark .stage-gutter-ex2,
+html.dark .stage-gutter-mem,
+html.dark .stage-gutter-wb {
+  border-left: 3px solid var(--accent-active);
+  background: rgba(96, 165, 250, 0.14);
 }
 
 ::-webkit-scrollbar {
@@ -135,11 +224,11 @@ pre {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--bg-canvas);
+  background: var(--bg-chrome);
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);
-  border-radius: 4px;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-dim);

@@ -89,7 +89,7 @@ export const useSimulatorStore = create<SimulatorState>((set, get) => ({
   inspectorOpen: true,
   inspectorTab: 'state',
   waveformOpen: true,
-  theme: 'dark',
+  theme: 'light',
 
   selectDemo: (id) => {
     const demo = DEMO_PROGRAMS.find((d) => d.id === id);
